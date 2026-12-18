@@ -10,6 +10,7 @@
 | 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [Resumen / Overview](assets/overview.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
 | 390 × 844 | [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
+| 200% CSS | [Zoom](assets/zoom.png) · [PDF](assets/demo.pdf) |
 | 720 × 450 | [Vista compacta / Compact view](assets/compact.png) |
 
 **ES** · Las imágenes muestran datos sintéticos. Playwright bloquea solicitudes fuera del origen, comprueba los resultados, cambia idioma y tema, descarga ambos informes y elimina un análisis. El ancho compacto aproxima el espacio disponible al ampliar una ventana de escritorio. No reproduce todas las combinaciones de zoom y lector de pantalla. Se corrigieron los filtros tras detectar desbordamiento en Chromium. Una prueba local con antivirus que inyectaba un script externo falló correctamente. Repetir con Chromium aislado permite comprobar el tráfico de la aplicación sin modificar las protecciones del anfitrión.

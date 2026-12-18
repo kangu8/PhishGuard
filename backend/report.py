@@ -69,28 +69,51 @@ def pdf(data, english):
             )
             y -= 21 if title else 15
 
+    def localized(code):
+        if english:
+            return code
+        return {
+            "low": "bajo",
+            "medium": "medio",
+            "high": "alto",
+            "critical": "crítico",
+            "completed": "completa",
+            "partial": "parcial",
+            "image": "imagen omitida",
+            "mime": "MIME incompleto",
+            "encoding": "codificación",
+            "limit": "límite alcanzado",
+            "msg_subset": "soporte MSG limitado",
+            "opaque": "contenido omitido",
+        }.get(code, code)
+
     line(data["subject"], True)
     line(
         labels["risk"]
         + "   "
         + str(data["score"])
         + " / 100   "
-        + data["level"].upper(),
+        + localized(data["level"]).upper(),
         True,
     )
     line(
         labels["coverage"]
         + "   "
-        + data.get("status", "")
+        + localized(data.get("status", ""))
         + "   "
-        + ", ".join(data["coverage"])
+        + ", ".join(map(localized, data["coverage"]))
     )
     line(labels["recommendation"])
     line("ID   " + data.get("id", ""))
     if "created" in data:
         line(datetime.fromtimestamp(data["created"], UTC).isoformat())
     line("SHA-256   " + data.get("sha256", ""))
-    line("Engine " + data.get("engine", "") + "   /   " + data.get("ruleset", "v1"))
+    line(
+        ("Engine " if english else "Motor ")
+        + data.get("engine", "")
+        + "   /   "
+        + data.get("ruleset", "v1")
+    )
     line(labels["evidence"], True)
     for f in data["findings"]:
         line("+" + str(f["points"]) + "   " + f["rule_id"] + "   /   " + f["source"])
@@ -106,7 +129,7 @@ def pdf(data, english):
         line(a["declared"] + " -> " + a["observed"] + "   " + str(a["size"]) + " B")
         line(a["sha256"])
     for code in data["qr"]:
-        line(code)
+        line(localized(code))
     line(labels["optional"], True)
     doc.save()
     return out.getvalue()

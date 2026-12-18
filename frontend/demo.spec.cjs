@@ -4,6 +4,10 @@ const crypto = require("node:crypto");
 test("synthetic workflow", async ({ page }) => {
   const origin = "http://127.0.0.1:8080";
   const problems = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(m.text().slice(0, 140));
+  });
+
   page.on("pageerror", (e) => problems.push(e.message));
   await page.route("**/*", (route) => {
     if (new URL(route.request().url()).origin !== origin) {
@@ -87,8 +91,11 @@ test("synthetic workflow", async ({ page }) => {
     await page.getByText(f, { exact: true }).click();
     const file = await download;
     const bytes = require("fs").readFileSync(await file.path());
-    if (f === "JSON") expect(JSON.parse(bytes).score).toBe(50);
-    else {
+    if (f === "JSON") {
+      expect(JSON.parse(bytes).score).toBe(50);
+      if (process.env.PG_CONTAINER)
+        require("fs").writeFileSync("/work/docs/assets/spanish.json", bytes);
+    } else {
       expect(bytes.toString("ascii", 0, 4)).toBe("%PDF");
       if (process.env.PG_CONTAINER)
         require("fs").writeFileSync("/work/docs/assets/demo.pdf", bytes);
@@ -114,6 +121,19 @@ test("synthetic workflow", async ({ page }) => {
   await expect(page.locator(":focus")).toHaveCount(1);
   await page.setViewportSize({ width: 720, height: 450 });
   await shot("compact");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => (document.documentElement.style.zoom = "200%"));
+  await shot("zoom");
+  for (const f of ["JSON", "PDF"]) {
+    const download = page.waitForEvent("download");
+    await page.getByText(f, { exact: true }).click();
+    const file = await download;
+    if (process.env.PG_CONTAINER)
+      await file.saveAs("/work/docs/assets/english." + f.toLowerCase());
+    else expect(await file.failure()).toBeNull();
+  }
+  await page.evaluate(() => (document.documentElement.style.zoom = "100%"));
+
   page.on("dialog", (d) => d.accept());
   await button("Delete");
   await expect(page.locator(".row")).toHaveCount(2);

@@ -290,7 +290,7 @@ function App() {
           name="name"
           autoComplete="username"
           required
-          pattern="[a-zA-Z0-9_\\-]{2,40}"
+          pattern={"[a-zA-Z0-9_\\-]{2,40}"}
         />
       </label>
       <label>

@@ -103,5 +103,7 @@ def test_a08_a11(monkeypatch):
         doc = PdfReader(io.BytesIO(pdf(result, en)))
         assert not doc.attachments
         assert all(not p.get("/Annots") for p in doc.pages)
-        assert "REPLY_DOMAIN" in doc.pages[0].extract_text()
+        content = doc.pages[0].extract_text()
+        assert "REPLY_DOMAIN" in content
+        assert ("MEDIUM" if en else "MEDIO") in content
     assert attempts == []
