@@ -1,18 +1,24 @@
 # Cambios / Changes
 
-## 0.2.0 · Sin publicar / Unreleased
+## v0.2.0 · 2026-12-18
 
-- Inspección local del destino de enlaces, ampliación del mensaje e historial con búsqueda sin tildes. El motor 0.2.1 compara el texto alternativo de imágenes enlazadas y distingue los mensajes sin cuerpo legible.
-- Local link inspection, expandable messages and accent-insensitive history search. Engine 0.2.1 checks linked image alt text and distinguishes messages without a readable body.
-- Explicaciones por regla compartidas con los informes. Aviso de cobertura parcial junto al veredicto, reintento de consultas y borrado de fallos. La vista del mensaje caduca también en pantalla.
-- Shared explanations for findings and reports. The verdict shows coverage gaps. Users can retry requests and remove failed scans. Previews also expire on screen.
+### Castellano
 
-- Vista de correo temporal en archivos y ejemplos, con cabeceras desplegables, texto plano y formato simplificado.
-- Temporary reading pane for uploads and examples with expandable headers, plain text and limited formatting.
-- Acceso directo al análisis en local, historial separado por navegador y cuatro ejemplos integrados. Los resultados de cuentas anteriores siguen separados.
-- Interfaz de carga y resultados renovada. Reglas v2 para cabeceras, enlaces, HTML y nombres de adjuntos. Análisis contextual del correo reenviado como adjunto.
-- Direct local scans, browser-specific history and four built-in examples. Earlier account results remain separate.
-- Redesigned upload and result screens. Rules v2 for headers, links, HTML and attachment names. Contextual checks for forwarded attachments.
+- Acceso directo al análisis local con cuatro ejemplos integrados. El historial se separa por perfil de navegador y permite buscar sin tildes.
+- Vista protegida de archivos y ejemplos durante un máximo de 15 minutos. Permite desplegar cabeceras, ampliar el mensaje, alternar entre formato y texto plano e inspeccionar el destino de enlaces sin visitarlos.
+- Trece reglas v2 con explicaciones en la interfaz, el PDF y el JSON. El motor 0.2.1 compara dominios en el texto alternativo de imágenes enlazadas y analiza cada mensaje adjunto con su propio remitente.
+- Aviso de cobertura parcial junto al riesgo. Si falta un cuerpo legible y ninguna regla aporta evidencia, se muestra «Sin evaluar». Se pueden reintentar consultas interrumpidas y eliminar análisis fallidos.
+
+**Actualización desde v0.1.0.** Conserva una copia del volumen antes de actualizar. Las cuentas anteriores dejan de usarse en la interfaz local. Sus resultados permanecen separados del nuevo historial.
+
+### English
+
+- Direct local scanning with four built-in examples. Each browser profile has its own history with accent-insensitive search.
+- Protected previews for uploads and examples last up to 15 minutes. Expand headers and long messages, switch between formatting and plain text, and inspect link destinations without visiting them.
+- Thirteen v2 rules with explanations in the interface, PDF and JSON. Engine 0.2.1 checks domains in linked image alt text and evaluates attached messages using each message’s own sender.
+- Coverage warnings alongside risk. If the body is unreadable and no scoring rule fires, the result is “Unassessed”. Users can retry interrupted requests and delete failed scans.
+
+**Upgrading from v0.1.0.** Back up the data volume before upgrading. The local interface retires the previous accounts. Their results stay separate from the new browser history.
 
 ## v0.1.0
 

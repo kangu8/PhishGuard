@@ -1,6 +1,8 @@
 # PhishGuard
 
-[English](README.en.md) · [Guía técnica](docs/guide.md) · [Seguridad](docs/security/threat-model.md) · [Contribuir](CONTRIBUTING.md) · [MIT](LICENSE)
+[![Pruebas de la rama principal](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml)
+
+[English](README.en.md) · [Descargas](https://github.com/kangu8/PhishGuard/releases) · [Guía técnica](docs/guide.md) · [Seguridad](docs/security/threat-model.md) · [Contribuir](CONTRIBUTING.md) · [MIT](LICENSE)
 
 Examina un correo sospechoso sin abrir sus enlaces ni ejecutar sus adjuntos. PhishGuard te permite leerlo en una vista protegida, identificar qué señales explican el riesgo y descargar un informe en PDF o JSON.
 

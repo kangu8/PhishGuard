@@ -1,6 +1,8 @@
 # PhishGuard
 
-[Castellano](README.md) · [Technical guide](docs/guide.md) · [Security](docs/security/threat-model.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[![Main branch checks](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml)
+
+[Castellano](README.md) · [Downloads](https://github.com/kangu8/PhishGuard/releases) · [Technical guide](docs/guide.md) · [Security](docs/security/threat-model.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 Examine a suspicious email without following its links or executing attachments. PhishGuard shows the message in a protected reading pane, explains the evidence behind each score and exports PDF or JSON reports.
 
