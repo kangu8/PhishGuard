@@ -2,20 +2,36 @@
 
 | Prueba / Check | Evidencia / Evidence |
 | --- | --- |
-| Python 3.12 | `uv run python -m pytest -q` · 15 pruebas / tests |
-| Lint | `uv run ruff check backend processor tests` |
+| Python 3.12 | `uv run python -m pytest -q` · 37 pruebas / tests |
+| Lint | `uv run ruff check backend processor tests scoring.py` |
 | Navegación / Navigation | `node --test frontend/unit.mjs` · Node 24 |
 | TypeScript + Vite | `npm --prefix frontend run build` |
-| Playwright | [Prueba del recorrido / Workflow test](../frontend/demo.spec.cjs) |
-| 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [Resumen / Overview](assets/overview.png) |
+| Playwright | [Recorrido / Workflow](../frontend/demo.spec.cjs) · [Inicio / Startup](../frontend/startup.spec.cjs) |
+| 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [Enlace / Link](assets/overview.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
-| 390 × 844 | [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
+| 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
 | 200% CSS | [Zoom](assets/zoom.png) · [PDF](assets/demo.pdf) |
 | 720 × 450 | [Vista compacta / Compact view](assets/compact.png) |
 
 **ES** · Las imágenes muestran datos sintéticos. Playwright bloquea solicitudes fuera del origen, comprueba los resultados, cambia idioma y tema, descarga ambos informes y elimina un análisis. El ancho compacto aproxima el espacio disponible al ampliar una ventana de escritorio. No reproduce todas las combinaciones de zoom y lector de pantalla. Se corrigieron los filtros tras detectar desbordamiento en Chromium. Una prueba local con antivirus que inyectaba un script externo falló correctamente. Repetir con Chromium aislado permite comprobar el tráfico de la aplicación sin modificar las protecciones del anfitrión.
 
 **EN** · Screenshots contain synthetic data. Playwright blocks cross-origin requests, checks scores, switches language and theme, downloads both reports and deletes an analysis. The compact width approximates a zoomed desktop viewport. It does not cover every zoom or screen reader combination. Filters were corrected after Chromium detected overflow. A host antivirus injected an external script and correctly failed the offline test. Isolated Chromium lets us check application traffic without changing host protections.
+
+## Casos sintéticos / Synthetic cases
+
+[Resultados esperados / Expected results](../tests/fixtures/synthetic/expected.json) · [Pruebas adicionales / Additional tests](../tests/test_signals.py)
+
+| EML | Puntos / Points | Evidencia / Evidence |
+| --- | ---: | --- |
+| 01-control | 0 | Control |
+| 02-reply | 15 | Reply-To |
+| 03-link | 50 | Reply-To + etiqueta / label |
+| 04-form | 95 | Nombre, respuesta y campo HTML deshabilitado / Display name, reply domain and disabled HTML field |
+| 05-filename | 55 | Texto inerte con doble extensión / Inert text with a double extension |
+| 06-calendar | 0 | Control de calendario con cobertura parcial / Calendar control with partial coverage |
+| 07-qr | 50 | QR, etiqueta y dominio / QR, label and domain |
+
+Estos casos validan la implementación. No miden precisión sobre correos reales. The cases verify implementation behavior. They do not measure accuracy on real mail.
 
 ## Seguridad / Security
 

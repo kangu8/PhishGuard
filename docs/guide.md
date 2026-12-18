@@ -17,28 +17,26 @@ flowchart LR
 
 ## API
 
-[OpenAPI local](http://127.0.0.1:8080/api/v1/openapi.json) · `/api/v1` · Cookie `pg` · `X-PhishGuard: 1` en escrituras / on writes.
+[OpenAPI local](http://127.0.0.1:8080/api/v1/openapi.json) · `/api/v1` · Cookie `pg_local` · `X-PhishGuard: 1` en escrituras / on writes.
 
 | Método / Method | Ruta / Path | Datos / Data |
 |---|---|---|
-| GET | /health/live, /health/ready | Vida y alta pendiente / Liveness and setup state |
-| POST | /auth/setup | name, password, code |
-| POST | /auth/login, /auth/logout | name + password / sesión actual · current session |
-| GET | /auth/me, /users | Identidad / Identity, admin directory |
-| POST, PUT | /users, /users/{name}?role=reader | name, password, role · cambio revoca sesiones y permisos / change revokes sessions and grants |
+| GET | /health/live, /health/ready | Vida y modo local / Liveness and local mode |
+| POST | /examples/{key} | form, qr, filename, calendar → 202 + Location |
 | POST | /analyses | multipart file → 202 + Location |
 | GET | /analyses | q, start, end, status, level, format, page · 20 por página / per page |
 | GET, DELETE | /analyses/{id} | Detalle o borrado / Detail or deletion |
 | GET | /analyses/{id}/report?format=pdf&lang=en | pdf, json · es, en |
-| PUT | /analyses/{id}/share?name=demo&grant=true | Solo admin / Admin only |
 | GET, POST | /analyses/{id}/enrich?provider=ollama | Vista previa y confirmación / Preview and confirmation |
-| GET, PUT | /stats?start=0, /retention?days=30 | UTC Unix · 1–365 días / days |
+| GET | /stats?start=0 | UTC Unix · solo el navegador actual / current browser only |
 
-El administrador ve todo, el analista sus trabajos y el lector solo lo compartido. El lector no puede subir, enriquecer ni borrar. Los estados son `queued → running → completed / partial / failed`. Un fallo deja nivel y puntos a null. Borrar cancela eliminando la fila.
+Al enviar el primer archivo o ejemplo, conserva la cookie HttpOnly y SameSite Strict para las siguientes peticiones. El servidor usa su resumen para limitar el historial, los informes y el borrado. Cada POST renueva la cookie durante 30 días. La retención de resultados se aplica por separado. Quien comparta perfil de navegador compartirá el acceso. La API local excluye las rutas de alta, usuarios, permisos compartidos y administración. No se asignan al primer visitante resultados de cuentas anteriores.
 
-Admins see team data, analysts their own jobs and readers explicit shares. Readers cannot upload, enrich or delete. States follow `queued → running → completed / partial / failed`. Failure leaves level and score null. Deletion cancels by removing the row.
+Keep the HttpOnly, SameSite Strict cookie from the first upload or example for subsequent requests. The server uses its digest to scope history, exports and deletion. Each POST renews the cookie for 30 days. Result retention is independent. A shared browser profile shares access. The local API excludes setup, users, sharing and administration endpoints. Visitors never inherit results from previous accounts.
 
-## v1
+Estados / States · `queued → running → completed / partial / failed`. Un fallo deja nivel y puntos a null. Borrar cancela eliminando la fila. Failure leaves level and score null. Deletion cancels by removing the row.
+
+## v2
 
 | ID | Puntos / Points | Señal / Signal |
 |---|---:|---|
@@ -48,10 +46,21 @@ Admins see team data, analysts their own jobs and readers explicit shares. Reade
 | LOOKALIKE | 20 | Similitud con marca configurada / Configured brand similarity |
 | PRESSURE | 10 | Urgencia y solicitud sensible / Urgent sensitive request |
 | QR_DOMAIN | 15 | QR y etiqueta CID discordantes / QR and CID label mismatch |
+| PASSWORD_FIELD | 55 | Campo de contraseña en HTML, incluso deshabilitado / HTML password field, even when disabled |
+| ACTIVE_ATTACHMENT | 30 | Extensión de riesgo / Potentially active extension |
+| DOUBLE_EXTENSION | 25 | Extensión de documento o imagen antes de la de riesgo / Decoy extension before a risky suffix |
+| DISPLAY_DOMAIN | 25 | Dirección en el nombre visible con otro dominio / Display name contains a different email domain |
+| USERINFO_LINK | 30 | Datos de usuario en el enlace / User information in URL |
+| IP_LINK | 15 | Destino de red expresado como IP / Literal IP destination |
+| SENDER_SUBDOMAIN | 35 | Dominio del remitente incrustado en otro dominio / Sender domain embedded in another hostname |
 
 Una suma por regla, máximo 100. Bajo 0–24, medio 25–49, alto 50–79, crítico 80–100. Heurística sin calibración probabilística. Configura `BRANDS` en worker con dominios separados por comas. La similitud de texto no cubre todos los homógrafos. Los MSG se marcan parciales. Se omiten RTF y adjuntos incrustados complejos. [RFC 8601](https://www.rfc-editor.org/rfc/rfc8601) explica los límites de confianza. No se verifican firmas ni DNS.
 
 Count each rule once, capped at 100. Low 0–24, medium 25–49, high 50–79, critical 80–100. This heuristic has no probability calibration. Set worker `BRANDS` to comma-separated domains. String similarity misses some homoglyphs. MSG is partial. RTF and complex embedded objects are omitted. See RFC 8601 above for trust boundaries. Signatures and DNS are not verified.
+
+La v2 revisa las dos alternativas MIME, HTML adjunto, cabeceras de mensajes adjuntos y códigos QR en imágenes compatibles. Cada mensaje reenviado como adjunto se compara con su propio remitente. El apartado de autenticación corresponde al mensaje exterior. Un PDF identificado por firma, un archivo comprimido o una invitación de calendario pueden tener cobertura parcial. El motor no conoce las intenciones del remitente. Una plataforma legítima puede cambiar la dirección de respuesta.
+
+Version 2 checks both MIME alternatives, attached HTML, headers of attached emails and QR codes in supported images. Each attached email is compared with its own sender. Authentication refers to the outer message. Signature-identified PDFs, archives or calendar invitations may have partial coverage. Sender intent is unknown. A legitimate platform may change the reply address.
 
 ## Integraciones / Integrations
 
@@ -66,7 +75,7 @@ VirusTotal e IA externa solo tienen contrato simulado. AbuseIPDB, URLhaus, Phish
 ```sh
 uv sync --frozen
 uv run python -m pytest -q
-uv run ruff check backend processor tests
+uv run ruff check backend processor tests scoring.py
 npm --prefix frontend ci
 npm --prefix frontend run build
 docker compose exec api python -m backend.backup /data/local.db /data/copy.db

@@ -2,9 +2,9 @@
 
 | Riesgo / Risk | Control | Residual |
 |---|---|---|
-| S · Suplantación / Spoofing | Argon2id, cookie HttpOnly, SameSite strict, código de 10 min / 10 min setup token | Host local de confianza / Trusted host |
+| S · Suplantación / Spoofing | Cookie aleatoria HttpOnly, SameSite Strict / Random HttpOnly cookie | Acceso compartido en el mismo perfil / Shared browser profile grants access |
 | T · Alteración / Tampering | SHA-256, ID opaco, resultado condicional / Conditional commit | Un procesador comprometido puede falsificar observaciones / Compromised worker may forge observations |
-| R · Repudio / Repudiation | Eventos administrativos mínimos / Minimal admin events | Sin firma de auditoría / Unsigned audit |
+| R · Repudio / Repudiation | Identificador por análisis / Per-analysis ID | Sin identidad personal verificada / No verified personal identity |
 | I · Divulgación / Disclosure | Permisos por objeto, sin acceso web directo al volumen / Per-object checks, private volume | Asunto, hashes, dominios y copias sensibles / Sensitive subjects, hashes, domains and backups |
 | D · Agotamiento / DoS | 10 MiB, 50 partes / parts, depth 8, 20 MiB decoded, 12 MP, 30 s, 8 jobs | El parser MIME construye el árbol antes del recuento / MIME tree allocated before counting |
 | E · Privilegios / Elevation | Sin root ni capacidades, worker sin red / Non-root, no capabilities, worker offline | Kernel compartido / Shared kernel |

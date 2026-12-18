@@ -4,31 +4,34 @@
 
 Inspect email locally and see the evidence behind each score. A network-isolated worker reads EML and a subset of Unicode MSG. It never follows links or executes attachments.
 
-![Two findings explain the synthetic message's 50 points](docs/assets/detail.png)
+![PhishGuard upload screen](docs/assets/upload.png)
 
 ## Quick start
 
-From the repository root, use Docker Desktop in Linux mode or Docker Engine with Compose and a free port 8080. Wait for startup before requesting the code. The first build downloads dependencies and compiles the QR reader.
+Use Docker Desktop in Linux mode or Docker Engine with Compose and a free port 8080. Run the following command at the repository root. The first build downloads dependencies and compiles the QR reader.
 
 ```sh
-docker compose up -d --build
-docker compose exec api python -m backend.setup
+docker compose up -d --build --wait
 ```
 
-Open [local PhishGuard](http://127.0.0.1:8080) and choose EN. Enter your private single-use code and choose a username and a password of at least 12 characters. The code expires in ten minutes. Repeat the second command to replace it before setup. Manage accounts in **Settings** afterwards.
+Open [local PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop a message or click **Choose email** to scan a file up to 10 MiB. You can also click one of four examples. Scanning starts immediately without registration, a setup code or a password.
 
-Originals are removed after processing. History contains sensitive metadata including shortened subjects and domains. Default retention is 30 days. Protect stored data and exported reports. Integrations are disabled by default.
+**Privacy.** Originals are removed when processing ends. History retains sensitive metadata including shortened subjects and domains. Default retention is 30 days. A local cookie lets the same browser profile retrieve results. Anyone using that profile can see them. Clearing the cookie removes access. Previous account history stays separate. Protect stored data and exported reports. Integrations are disabled by default.
 
 ## 90-second demo
 
-1. In **New analysis**, select [01-control.eml](tests/fixtures/synthetic/01-control.eml). Zero means that no scoring rule fired. Coverage is separate.
-2. Load [02-reply.eml](tests/fixtures/synthetic/02-reply.eml). The changed reply domain adds 15 points.
-3. In [03-link.eml](tests/fixtures/synthetic/03-link.eml), the visible label shows `laboratorio[.]example` while the link points to `destino[.]example`. That adds 35 points, bringing the total to 50, high risk. Open **Authentication** and explain why anyone could write an SPF result in an imported header.
-4. Download the PDF and match its ID against the JSON. Return to history, delete a sample and check the overview.
+1. Select **Booking confirmation**. The score is zero. Check the partial coverage of the calendar attachment. A message can still be fraudulent when no rule fires.
+2. Go back and choose **Committee minutes**. A password field in the HTML attachment adds 55, the email address in the display name adds 25 and the reply domain change adds 15. Total score is 95 out of 100. In **Authentication**, a recorded `pass` in an imported header is only a claim.
+3. Try [03-link.eml](tests/fixtures/synthetic/03-link.eml). A different reply domain adds 15 and the link label mismatch adds 35, bringing the total to 50, high risk.
+4. Compare the ID of an exported [PDF](docs/assets/demo.pdf) with the JSON from the same scan. Open a result from **History** and choose **Delete analysis**.
 
-[Walkthrough](docs/assets/demo.gif) · [Upload](docs/assets/upload.png) · [Overview](docs/assets/overview.png) · [History](docs/assets/history.png) · [Mobile](docs/assets/mobile.png)
+![Three findings explain the synthetic message's 95 points](docs/assets/detail.png)
 
-Stop with `docker compose down` to retain data. Restart with `docker compose up -d`. Stop any other instance occupying the port first.
+[Walkthrough](docs/assets/demo.gif) · [50-point case](docs/assets/overview.png) · [History](docs/assets/history.png) · [Mobile](docs/assets/mobile-upload.png) · [Seven synthetic cases](tests/fixtures/synthetic/expected.json)
+
+Synthetic tests check specific rules and formats. Real-world detection and false positive rates remain unmeasured. Static analysis does not fetch remote content or unpack archives.
+
+Stop with `docker compose down` to retain data. Restart with `docker compose up -d`. If you see the previous interface after upgrading, reload the page without cache.
 
 ## Design
 
