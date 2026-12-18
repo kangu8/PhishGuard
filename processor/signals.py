@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from ipaddress import ip_address
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 ACTIVE_EXTENSIONS = frozenset(
     [
@@ -43,6 +43,18 @@ def attachment_signals(filename, hit):
         hit("DOUBLE_EXTENSION", "MIME", "[.]" + parts[-2] + "[.]" + parts[-1])
 
 
+def resolve_target(value, base=""):
+    value = value.strip().replace("\\", "/")
+    try:
+        return (
+            urljoin(base, value)
+            if base and value and not value.startswith("#")
+            else value
+        )
+    except ValueError:
+        return ""
+
+
 def parse_target(value):
     """Return only the hostname and presence of user-info. Discard paths and secrets."""
     value = value.strip().replace("\\", "/")
@@ -52,9 +64,14 @@ def parse_target(value):
         if not re.match(r"^https?://", value, re.IGNORECASE):
             return "", False
         u = urlsplit(value)
-        return (u.hostname or "").rstrip(".").encode("idna").decode(
-            "ascii"
-        ).lower(), u.username is not None
+        host = (u.hostname or "").rstrip(".").encode("idna").decode("ascii").lower()
+        if not host or len(host) > 253 or "%" in host:
+            return "", False
+        if ":" in host:
+            host = str(ip_address(host))
+        elif not re.fullmatch(r"[a-z0-9.-]+", host):
+            return "", False
+        return host, u.username is not None
     except (ValueError, UnicodeError):
         return "", False
 

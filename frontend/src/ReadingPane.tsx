@@ -1,4 +1,10 @@
-import { useState } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -7,6 +13,7 @@ import {
   File,
   ImageOff,
   Paperclip,
+  Search,
   ShieldCheck,
 } from "lucide-react";
 import { t, type MailPreview } from "./mail";
@@ -22,6 +29,50 @@ function sentAt(value: string) {
         hour: "2-digit",
         minute: "2-digit",
       });
+}
+
+function InspectTarget({
+  target,
+  children,
+}: {
+  target: string;
+  children: ReactNode;
+}) {
+  const [shown, show] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        className="mail-link"
+        aria-expanded={shown}
+        aria-controls={id}
+        title={t(
+          "Ver destino sin abrir el enlace",
+          "Inspect destination without opening the link",
+        )}
+        onClick={() => show(!shown)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") show(false);
+        }}
+      >
+        {children}
+        <Search aria-hidden="true" />
+        <span className="sr-only">
+          {t(" · Ver destino", " · Inspect destination")}
+        </span>
+      </button>
+      <span role="status" id={id} dir="ltr">
+        {shown && (
+          <span className="mail-target">
+            <ShieldCheck aria-hidden="true" />
+            {t("Destino", "Destination")}
+            <bdi>{target}</bdi>
+          </span>
+        )}
+      </span>
+    </>
+  );
 }
 
 function MessageBody({
@@ -44,20 +95,32 @@ function MessageBody({
   }
   return (
     <>
-      {message.parts.map(({ kind, text }, i) => {
+      {message.parts.map(({ kind, text, target }, i) => {
         switch (kind) {
           case "break":
             return <span className="mail-break" key={i} />;
-          case "image":
-            return (
+          case "image": {
+            const image = (
               <span className="mail-image" key={i}>
                 <ImageOff aria-hidden="true" />
                 {t("Imagen bloqueada", "Image blocked")}
                 {text && " · " + text}
               </span>
             );
+            return target ? (
+              <InspectTarget key={i} target={target}>
+                {image}
+              </InspectTarget>
+            ) : (
+              image
+            );
+          }
           case "link":
-            return (
+            return target ? (
+              <InspectTarget key={i} target={target}>
+                {text}
+              </InspectTarget>
+            ) : (
               <span
                 className="mail-link"
                 title={t("Enlace desactivado", "Link disabled")}
@@ -92,6 +155,73 @@ function MessageBody({
             return <span key={i}>{text}</span>;
         }
       })}
+    </>
+  );
+}
+
+function ScrollableBody({
+  message,
+  plain,
+}: {
+  message: MailPreview;
+  plain: boolean;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [full, setFull] = useState(false);
+  useLayoutEffect(() => {
+    const node = body.current;
+    if (!node || full) return;
+    const measure = () => setLong(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    observer.observe(node.firstElementChild!);
+    return () => observer.disconnect();
+  }, [full]);
+  return (
+    <>
+      <div
+        className={full ? "mail-body full" : "mail-body"}
+        dir="auto"
+        tabIndex={long && !full ? 0 : -1}
+        role="region"
+        ref={body}
+        id="message-body"
+        aria-label={t("Contenido del mensaje", "Message body")}
+      >
+        <div>
+          <MessageBody message={message} plain={plain} />
+          {message.truncated && (
+            <p className="fine">
+              {t(
+                "Vista recortada por longitud.",
+                "Preview shortened due to length.",
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+      {long && (
+        <button
+          className="mail-expand"
+          type="button"
+          aria-controls="message-body"
+          aria-expanded={full}
+          onClick={() => {
+            if (full) {
+              body.current?.focus({ preventScroll: true });
+              body.current?.scrollIntoView({ block: "start" });
+            }
+            setFull(!full);
+          }}
+        >
+          {full ? <ChevronUp /> : <ChevronDown />}
+          {full
+            ? t("Contraer mensaje", "Collapse message")
+            : t("Ampliar mensaje", "Expand message")}
+        </button>
+      )}
     </>
   );
 }
@@ -198,23 +328,11 @@ export function ReadingPane({
                   </div>
                 )}
               </dl>
-              <div
-                className="mail-body"
-                dir="auto"
-                tabIndex={0}
-                role="region"
-                aria-label={t("Contenido del mensaje", "Message body")}
-              >
-                <MessageBody message={message} plain={plain} />
-                {message.truncated && (
-                  <p className="fine">
-                    {t(
-                      "Vista recortada por longitud.",
-                      "Preview shortened due to length.",
-                    )}
-                  </p>
-                )}
-              </div>
+              <ScrollableBody
+                key={String(plain)}
+                message={message}
+                plain={plain}
+              />
               {message.files.length > 0 && (
                 <div className="mail-files">
                   <span>

@@ -449,7 +449,8 @@ footer a {
 .low {
   color: var(--safe);
 }
-.medium {
+.medium,
+.unassessed {
   color: var(--warn);
 }
 .high,
@@ -1026,8 +1027,29 @@ progress {
   font-size: 16px;
   max-height: min(460px, 55vh);
   overflow: auto;
-  padding-right: 8px;
+  padding: 5px 8px 5px 5px;
+  margin-left: -5px;
+  scroll-margin-top: 20px;
   unicode-bidi: plaintext;
+}
+.mail-body.full {
+  max-height: none;
+  overflow: visible;
+}
+.mail-expand {
+  display: flex;
+  margin: -8px 0 16px;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--mail-blue);
+}
+.sr-only {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .mail-plain {
   white-space: pre-wrap;
@@ -1041,6 +1063,51 @@ progress {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
   cursor: default;
+}
+button.mail-link {
+  display: inline;
+  cursor: pointer;
+  text-align: start;
+  max-width: 100%;
+  font-weight: 500;
+  min-height: 24px;
+}
+button.mail-link:is(:hover, [aria-expanded="true"]) {
+  color: var(--mail-blue);
+  text-decoration-style: solid;
+}
+button.mail-link:focus-visible {
+  outline-offset: 1px;
+}
+.reading button.mail-link > svg {
+  width: 14px;
+  height: 14px;
+  margin: 0 3px;
+  vertical-align: -2px;
+}
+.mail-target {
+  background: var(--wash);
+  border-left: 3px solid var(--mail-blue);
+  border-radius: 0 5px 5px 0;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  width: fit-content;
+  max-width: 100%;
+  text-align: left;
+}
+.mail-target bdi {
+  color: var(--ink);
+  font:
+    600 14px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  margin-left: 6px;
 }
 .mail-heading {
   font-size: 1.18em;
@@ -1155,6 +1222,9 @@ progress {
     line-height: 1.25;
     max-width: 72px;
   }
+  .with-mail .score.unassessed b {
+    max-width: none;
+  }
   .with-mail .summary {
     grid-column: 1/-1;
     grid-row: 2;
@@ -1209,7 +1279,7 @@ progress {
   }
   .mail-body {
     font-size: 15px;
-    margin: 17px 0;
+    margin: 17px 0 17px -5px;
   }
   .mail-files {
     gap: 8px 12px;
@@ -1221,6 +1291,17 @@ progress {
   .mail-foot button {
     padding: 5px 0;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 470px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+  .tabs button {
+    padding-bottom: 0;
   }
 }
 

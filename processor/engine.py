@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from email import policy
 from email.parser import BytesParser
 from ipaddress import ip_address
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
 import olefile
 import tldextract
@@ -15,9 +15,14 @@ import zxingcpp
 from bs4 import BeautifulSoup
 from PIL import Image
 
-from processor.preview import reading_copy
-from processor.signals import attachment_signals, inspect_target, pressure
-from scoring import ENGINE, VERSION, WEIGHTS, level
+from processor.preview import has_visible_text, readable, reading_copy
+from processor.signals import (
+    attachment_signals,
+    inspect_target,
+    pressure,
+    resolve_target,
+)
+from scoring import ENGINE, VERSION, WEIGHTS, verdict
 
 suffix = tldextract.TLDExtract(
     suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True
@@ -232,14 +237,20 @@ def analyze(raw, fmt, *, include_preview=False):
                 if field.get("type", "").strip().lower() == "password":
                     hit("PASSWORD_FIELD", source, "input[type=password]")
             for link in soup.select("a[href],area[href]"):
-                href = link["href"].strip()
-                if base:
-                    try:
-                        href = urljoin(base["href"], href)
-                    except ValueError:
-                        gaps.add("link")
+                raw_href = link["href"].strip()
+                href = resolve_target(raw_href, base["href"] if base else "")
                 dest = scan_url(href, source, context)
+                if (
+                    not dest
+                    and raw_href
+                    and not raw_href.lower().startswith(
+                        ("#", "mailto:", "tel:", "cid:")
+                    )
+                ):
+                    gaps.add("link")
                 label = link.get_text(strip=True) or link.get("alt", "")
+                if not label and (image := link.find("img", alt=True)):
+                    label = image["alt"].strip()
                 if re.fullmatch(
                     r"(?:https?://)?[\w.-]+\.[\w-]+(?:/\S*)?", label, re.IGNORECASE
                 ):
@@ -250,9 +261,10 @@ def analyze(raw, fmt, *, include_preview=False):
         for url in re.findall(r"https?://[^\s<>]+", t, re.IGNORECASE):
             scan_url(url.rstrip(".,;:!?)"), "text", context)
         pressure(t, source, hit)
-        return markup
+        return markup, has_visible_text(soup) if html else readable(t)
 
     images = []
+    has_body = False
     for p, context in parts:
         if context not in domains:
             domains[context] = inspect_headers(context, "Attached email")
@@ -277,7 +289,7 @@ def analyze(raw, fmt, *, include_preview=False):
             except (UnicodeError, LookupError):
                 gaps.add("encoding")
                 t = data.decode(errors="replace")
-            markup = scan_text(
+            markup, has_text = scan_text(
                 t,
                 is_html,
                 "Attached email"
@@ -289,6 +301,8 @@ def analyze(raw, fmt, *, include_preview=False):
                 else "text/plain",
                 context,
             )
+            if context is m and not is_file and has_text:
+                has_body = True
         if is_file or mime not in ("text/plain", "text/html"):
             attachment_signals(filename, hit)
             kind = next(
@@ -351,7 +365,9 @@ def analyze(raw, fmt, *, include_preview=False):
                         hit("QR_DOMAIN", "QR", shown + " → " + target)
         except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
             gaps.add("image")
-    score = min(100, sum(i["points"] for i in hits.values()))
+    if not has_body:
+        gaps.add("no_body")
+    score, risk = verdict(hits, gaps)
     preview = {}
     if include_preview:
         try:
@@ -365,7 +381,7 @@ def analyze(raw, fmt, *, include_preview=False):
         "engine": ENGINE,
         "subject": safe(m["Subject"] or ""),
         "score": score,
-        "level": level(score),
+        "level": risk,
         "findings": list(hits.values()),
         "coverage": sorted(gaps),
         "authentication": auth,

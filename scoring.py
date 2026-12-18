@@ -1,6 +1,6 @@
 """Shared v2 scoring contract for the offline worker and its API validator."""
 
-ENGINE = "0.2"
+ENGINE = "0.2.1"
 VERSION = "v2"
 WEIGHTS = {
     "REPLY_DOMAIN": 15,
@@ -21,3 +21,11 @@ WEIGHTS = {
 
 def level(n):
     return ["low", "medium", "high", "critical"][sum(n >= x for x in (25, 50, 80))]
+
+
+def verdict(rules, coverage):
+    """Keep observable signals, but never infer low risk from missing content."""
+    if not rules and "no_body" in coverage:
+        return None, "unassessed"
+    score = min(100, sum(WEIGHTS[r] for r in rules))
+    return score, level(score)

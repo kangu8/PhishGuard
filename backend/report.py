@@ -20,6 +20,11 @@ def describe(data, english):
             "Declared authentication, unverified",
         ),
         "recommendation": tr(
+            "Falta el cuerpo legible del correo. Comprueba el mensaje por otro canal.",
+            "The email has no readable body. Check the message through another channel.",
+        )
+        if data.get("level") == "unassessed"
+        else tr(
             "Verifica al remitente por otro canal. La puntuación no garantiza seguridad.",
             "Verify the sender independently. The score cannot guarantee safety.",
         ),
@@ -104,6 +109,8 @@ def pdf(data, english):
             y -= step
 
     def localized(code):
+        if code == "no_body":
+            return "no readable message body" if english else "sin cuerpo legible"
         if code == "forwarded":
             return (
                 "attached email without separate hash or verification"
@@ -117,6 +124,7 @@ def pdf(data, english):
             "medium": "medio",
             "high": "alto",
             "critical": "crítico",
+            "unassessed": "sin evaluar",
             "completed": "completa",
             "partial": "parcial",
             "image": "imagen omitida",
@@ -133,8 +141,7 @@ def pdf(data, english):
     line(
         labels["risk"]
         + "   "
-        + str(data["score"])
-        + " / 100   "
+        + (str(data["score"]) + " / 100   " if data["score"] is not None else "")
         + localized(data["level"]).upper(),
         True,
     )

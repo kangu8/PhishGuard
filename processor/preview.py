@@ -6,7 +6,7 @@ from itertools import islice
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
-from processor.signals import parse_target
+from processor.signals import parse_target, resolve_target
 
 MAX_BODY = 16000
 MAX_PARTS = 400
@@ -70,13 +70,17 @@ STYLES = {
 }
 
 
+def defang(host):
+    return host.replace(".", "[.]").replace(":", "[:]")
+
+
 def neutral(text):
     def hostname(match):
         value = match[0]
         if value.lower().startswith("www."):
             value = "https://" + value
         host, _ = parse_target(value)
-        return host.replace(".", "[.]").replace(":", "[:]") if host else "[…]"
+        return defang(host) if host else "[…]"
 
     value = URL.sub(hostname, INVISIBLE.sub("", text))
     return re.sub(r"(?<=\w)\.(?=[^\W\d_])", "[.]", value)
@@ -96,12 +100,43 @@ def decode(part):
         return data[:MAX_INPUT].decode("utf-8", "replace"), len(data) > MAX_INPUT
 
 
+def hidden(node):
+    return (
+        node.name in SKIP
+        or node.has_attr("hidden")
+        or HIDDEN.search(node.get("style", ""))
+    )
+
+
+def readable(text):
+    text = INVISIBLE.sub("", text).replace("\ufffd", "").strip()
+    return bool(text) and not (
+        text.startswith("-----BEGIN PGP MESSAGE-----")
+        and text.endswith("-----END PGP MESSAGE-----")
+    )
+
+
+def has_visible_text(soup):
+    # Skip whole hidden subtrees without modifying the tree used for analysis.
+    stack = [soup.body or soup]
+    while stack:
+        node = stack.pop()
+        if type(node) is NavigableString and readable(str(node)):
+            return True
+        if isinstance(node, Tag) and not hidden(node):
+            stack.extend(reversed(node.contents))
+    return False
+
+
 def rich_text(text):
+    soup = BeautifulSoup(text, "html.parser")
+    base = soup.find("base", href=True)
+    base_url = base["href"] if base else ""
     parts = []
     size = 0
     truncated = False
 
-    def add(kind, content):
+    def add(kind, content, target=""):
         nonlocal size, truncated
         if not content and kind not in ("image", "break"):
             return
@@ -113,9 +148,12 @@ def rich_text(text):
         value = content[: MAX_BODY - size]
         truncated |= len(value) < len(content)
         size += len(value)
-        parts.append({"kind": kind, "text": value})
+        item = {"kind": kind, "text": value}
+        if target:
+            item["target"] = target
+        parts.append(item)
 
-    def walk(node, kind="text", depth=0):
+    def walk(node, kind="text", depth=0, target=""):
         nonlocal truncated
         if depth > 40:
             truncated = True
@@ -126,37 +164,49 @@ def rich_text(text):
                 value = re.sub(r"\s+", " ", value)
                 if value == " " and (not parts or parts[-1]["kind"] == "break"):
                     return
-            add(kind, value)
+            add(kind, value, target)
             return
         if not isinstance(node, Tag):
             return
         tag = node.name
-        if (
-            tag in SKIP
-            or node.has_attr("hidden")
-            or HIDDEN.search(node.get("style", ""))
-        ):
+        if hidden(node):
             return
         if tag == "img":
-            add("image", compact(node.get("alt"), 100))
+            add("image", compact(node.get("alt"), 100), target)
             return
         if tag in BLOCKS or tag == "br":
             add("break", "")
         if tag == "li":
             add("text", "• ")
         child_kind = STYLES.get(tag, kind) if kind != "link" else kind
+        start = len(parts)
+        if tag == "a":
+            host, _ = parse_target(resolve_target(node.get("href", ""), base_url))
+            target = defang(host)
         for child in node.children:
             if truncated:
                 break
-            walk(child, child_kind, depth + 1)
+            walk(child, child_kind, depth + 1, target)
+        if (
+            tag == "a"
+            and len(parts) > start + 1
+            and all(
+                item["kind"] == "link" and item.get("target", "") == target
+                for item in parts[start:]
+            )
+        ):
+            parts[start]["text"] = "".join(item["text"] for item in parts[start:])
+            del parts[start + 1 :]
         if tag in BLOCKS:
             add("break", "")
         elif tag in ("td", "th"):
             add("text", "  ")
 
-    soup = BeautifulSoup(text, "html.parser")
     walk(soup.body or soup)
-    if parts and parts[-1]["kind"] == "break":
+    while parts and (
+        parts[-1]["kind"] == "break"
+        or (parts[-1]["kind"] == "text" and not parts[-1]["text"].strip())
+    ):
         parts.pop()
     return parts, truncated
 
@@ -192,6 +242,8 @@ def reading_copy(message):
         content, cut = decode(body)
         truncated |= cut
         if subtype == "plain":
+            if not readable(content):
+                continue
             content = neutral(content).strip()
             truncated |= len(content) > MAX_BODY
             plain = content[:MAX_BODY]

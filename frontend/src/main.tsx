@@ -278,7 +278,7 @@ function App() {
             paginate={paginate}
           />
         ) : detail ? (
-          job?.score != null ? (
+          job?.status === "completed" || job?.status === "partial" ? (
             <Details job={job} key={job.id} />
           ) : (
             <section className="pending" aria-live="polite">

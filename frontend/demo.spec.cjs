@@ -98,7 +98,19 @@ test("synthetic workflow", async ({ page }, testInfo) => {
       await expect(mail.locator(".mail-link")).toContainText(
         "laboratorio[.]example",
       );
+      const location = page.url();
+      const link = mail.getByRole("button", { name: /Ver destino/ });
+      await link.focus();
+      await page.keyboard.press("Enter");
+      await expect(mail.locator(".mail-target")).toContainText(
+        "destino[.]example",
+      );
+      await expect(link).toHaveAttribute("aria-expanded", "true");
+      expect(page.url()).toBe(location);
       await shot("overview");
+      await page.keyboard.press("Escape");
+      await expect(mail.locator(".mail-target")).toHaveCount(0);
+      await expect(link).toBeFocused();
     }
     await back();
   }
@@ -123,6 +135,10 @@ test("synthetic workflow", async ({ page }, testInfo) => {
         "Cobertura parcial",
       );
       await shot("partial");
+      await mail.locator(".mail-link").first().click();
+      await expect(mail.locator(".mail-target")).toContainText(
+        "eventos[.]example",
+      );
     }
     if (n === 50) {
       await expect(mail.locator(".mail-image")).toContainText(
@@ -181,7 +197,7 @@ test("synthetic workflow", async ({ page }, testInfo) => {
   await expect(page.locator(".row")).toHaveCount(7);
   await page.setViewportSize({ width: 1024, height: 768 });
   await shot("history");
-  await page.getByRole("searchbox").fill("Acta");
+  await page.getByRole("searchbox").fill("COMITE");
   await expect(page.locator(".row")).toHaveCount(1);
   await page.getByRole("searchbox").fill("");
   await expect(page.locator(".row")).toHaveCount(7);
@@ -271,7 +287,9 @@ test("synthetic workflow", async ({ page }, testInfo) => {
   await checkReader();
   await expect(mail.locator(".mail-body")).not.toContainText("Hidden text");
   await expect(mail.locator(".mail-image")).toContainText("Image blocked");
-  await expect(mail.locator(".mail-link")).toHaveText("Calendar");
+  await expect(mail.locator(".mail-link")).toHaveAccessibleName(
+    "Calendar · Inspect destination",
+  );
   await button("Delete analysis");
   await button("Delete");
   await expect(page.locator(".row")).toHaveCount(6);
@@ -288,6 +306,104 @@ test("synthetic workflow", async ({ page }, testInfo) => {
   await button("Delete analysis");
   await button("Delete");
   await expect(page.locator(".row")).toHaveCount(6);
+  expect(problems).toEqual([]);
+});
+
+test("small screen, long message and missing body", async ({
+  page,
+}, testInfo) => {
+  const origin = "http://127.0.0.1:8080";
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(m.text().slice(0, 100));
+  });
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin)
+      return route.continue();
+    problems.push("unexpected request");
+    return route.abort();
+  });
+  const shot = async (name) => {
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: process.env.PG_CONTAINER
+        ? "/work/docs/assets/" + name + ".png"
+        : testInfo.outputPath(name + ".png"),
+      animations: "disabled",
+      fullPage: true,
+    });
+  };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(origin);
+  const upload = async (lines) => {
+    await page.locator("input[type=file]").setInputFiles({
+      name: "reader.eml",
+      mimeType: "message/rfc822",
+      buffer: Buffer.from(lines.join("\r\n")),
+    });
+    await expect(page.locator(".reading")).toBeVisible({ timeout: 35000 });
+  };
+  const host =
+    "programa-de-actividades-de-la-biblioteca-municipal-primavera.agenda.example";
+  await upload([
+    "Subject: [SINTÉTICO] Agenda de primavera · Club de lectura, talleres y encuentros en la biblioteca municipal",
+    "From: Biblioteca <sala@agenda.example>",
+    "To: Laboratorio <lab@equipo.example>",
+    "Date: Wed, 18 Feb 2026 10:00:00 +0100",
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    '<a href="https://' +
+      host +
+      '/hidden?private"><b>Programa de actividades</b></a>',
+    "<p>El club de lectura se reúne los martes en la sala de la planta baja.</p>",
+    "<p><strong>Taller de encuadernación</strong><br>Viernes a las 17:00 en el aula de arte.</p>",
+    "<p><strong>Encuentros con autores</strong><br>Sábados a las 12:00 en el salón de actos.</p>",
+    ...Array.from(
+      { length: 40 },
+      (_, i) => "<p>Sesión " + (i + 1) + " · Lectura en grupo y debate.</p>",
+    ),
+    "<p>Fin del listado</p>",
+  ]);
+  await page.locator(".mail-link").click();
+  await expect(page.locator(".mail-target")).toContainText(
+    host.replaceAll(".", "[.]"),
+  );
+  await expect(page.locator(".reading")).not.toContainText(/hidden|private/);
+  const body = page.locator(".mail-body");
+  expect(
+    await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await shot("long-message");
+  await page.getByRole("button", { name: "Ampliar mensaje" }).click();
+  expect(
+    await body.evaluate((el) => el.clientHeight >= el.scrollHeight - 1),
+  ).toBe(true);
+  await page.getByRole("button", { name: "Contraer mensaje" }).click();
+  await expect(body).toBeFocused();
+  await page.getByText("Analizar otro correo").click();
+  await upload([
+    "Subject: [SINTÉTICO] Solo cabeceras",
+    "From: demo@one.example",
+    "",
+    "",
+  ]);
+  await expect(page.locator(".score")).toHaveText("Sin evaluar");
+  await expect(page.locator(".partial-note")).toContainText(
+    "Sin cuerpo legible",
+  );
+  await shot("unassessed");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.locator(".score")).toHaveText("Unassessed");
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await page.getByLabel("Risk", { exact: true }).selectOption("unassessed");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await expect(page.locator(".row strong")).toHaveText("Unassessed");
+  await shot("unassessed-history");
   expect(problems).toEqual([]);
 });
 

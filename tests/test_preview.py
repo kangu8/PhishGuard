@@ -40,7 +40,9 @@ def test_preview_is_inert_and_scoring_is_unchanged():
     assert "Alternative body" in view["plain"]
     assert {"text": "equipo", "kind": "bold"} in view["parts"]
     assert {"text": "", "kind": "break"} in view["parts"]
-    assert {"text": "Agenda", "kind": "link"} in view["parts"]
+    assert {"text": "Agenda", "kind": "link", "target": "one[.]example"} in view[
+        "parts"
+    ]
     assert {"text": "Logo", "kind": "image"} in view["parts"]
     assert all(
         x not in json.dumps(view)
@@ -70,3 +72,45 @@ def test_preview_is_bounded():
     view = analyze(m.as_bytes(), "eml", include_preview=True)["preview"]
     assert view["truncated"]
     assert len(view["parts"]) <= 400 and len(view["plain"]) <= 16000
+
+
+def test_link_inspection_keeps_only_inert_hostnames():
+    from backend.preview import Preview
+
+    mail = EmailMessage()
+    mail["Subject"] = "Agenda"
+    mail.set_content(
+        '<base href="https://sub.one.example/private/"><p>'
+        '<a href="event?id=private">Ag<b>enda</b></a>'
+        '<a href="//u:private@café.example/private#private">IDN</a>'
+        '<a href="https://[2001:db8::1]/private">IP</a>'
+        '<a href="mailto:private@one.example">Mail</a>'
+        '<a href="https://bad host.example">Invalid</a></p>',
+        subtype="html",
+    )
+    result = analyze(mail.as_bytes(), "eml", include_preview=True)
+    parts = Preview.model_validate(result["preview"]).parts
+    assert [(p.text, p.target) for p in parts if p.kind == "link"] == [
+        ("Agenda", "sub[.]one[.]example"),
+        ("IDN", "xn--caf-dma[.]example"),
+        ("IP", "2001[:]db8[:][:]1"),
+        ("Mail", None),
+        ("Invalid", None),
+    ]
+    assert "private" not in json.dumps(result)
+    assert "link" in result["coverage"]
+
+
+def test_linked_image_label_is_compared_without_loading_image():
+    mail = EmailMessage()
+    mail["Subject"] = "Agenda"
+    mail.set_content(
+        '<a href="https://other.example/"><img src="https://image.example/a" alt="one.example"></a>',
+        subtype="html",
+    )
+    result = analyze(mail.as_bytes(), "eml", include_preview=True)
+    assert result["score"] == 35 and result["engine"] == "0.2.1"
+    assert result["findings"][0]["evidence"] == ["one[.]example → other[.]example"]
+    assert result["preview"]["parts"] == [
+        {"kind": "image", "text": "one[.]example", "target": "other[.]example"}
+    ]

@@ -107,3 +107,64 @@ def test_preview_is_owner_only_temporary_and_never_exported(local, monkeypatch, 
     else:
         assert c.delete(path).is_success
     assert preview.read(key) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"\n \t\n",
+        b"Content-Type: text/html\n\n<p hidden>Hidden</p><aside style='display:none'>Hidden</aside>",
+        b"\n-----BEGIN PGP MESSAGE-----\nsynthetic\n-----END PGP MESSAGE-----\n",
+        b"Content-Type: text/html\n\n<html><head><title>Title</title></head><body><br></body></html>",
+        b"Content-Type: application/pkcs7-mime; smime-type=enveloped-data\n\nopaque",
+        b"Content-Type: text/plain\nContent-Transfer-Encoding: base64\n\n***",
+    ],
+)
+def test_unreadable_body_has_no_low_risk_score(local, body):
+    from io import BytesIO
+
+    from pydantic import ValidationError
+    from pypdf import PdfReader
+
+    c, other = local
+    raw = b"Subject: Agenda\n" + body
+    key = c.post("analyses", files={"file": ("sample.eml", raw)}).json()["id"]
+    result = analyze(raw, "eml", include_preview=True)
+    reading = result.pop("preview")
+    assert "no_body" in result["coverage"]
+    assert result["score"] is None and result["level"] == "unassessed"
+    jobs.Result.model_validate(dict(result, id=key))
+    with pytest.raises(ValidationError):
+        jobs.Result.model_validate(dict(result, id=key, score=0, level="low"))
+    assert jobs.finish({"id": key}, result, reading)
+    path = "analyses/" + key
+    assert c.get(path).json()["preview"]["subject"] == "Agenda"
+    (row,) = c.get("analyses?level=unassessed").json()["items"]
+    assert row["status"] == "partial" and row["score"] is None
+    assert other.get(path).status_code == 404
+    for language, phrase in [("es", "SIN EVALUAR"), ("en", "UNASSESSED")]:
+        export = c.get(path + "/report?format=json&lang=" + language).json()
+        assert export["level"] == "unassessed" and export["score"] is None
+        assert "preview" not in export
+        pdf = c.get(path + "/report?format=pdf&lang=" + language)
+        text = PdfReader(BytesIO(pdf.content)).pages[0].extract_text()
+        assert phrase in text and "/ 100" not in text
+
+
+def test_header_signal_is_retained_without_body():
+    raw = b"From: lab@one.example\nReply-To: lab@other.example\n\n"
+    result = analyze(raw, "eml")
+    assert result["coverage"] == ["no_body"]
+    assert result["score"] == 15
+    jobs.Result.model_validate(dict(result, id="demo"))
+
+
+def test_history_matches_accents_and_case(local):
+    c, other = local
+    raw = Path("tests/fixtures/synthetic/04-form.eml").read_bytes()
+    key = c.post("analyses", files={"file": ("sample.eml", raw)}).json()["id"]
+    assert jobs.finish({"id": key}, analyze(raw, "eml"))
+    for query in ["comite", "COMITÉ", "revisio\u0301n", "REVISION"]:
+        url = "analyses?q=" + query
+        assert c.get(url).json()["items"][0]["id"] == key
+        assert not other.get(url).json()["items"]

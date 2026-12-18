@@ -1,6 +1,7 @@
 import os
 import secrets
 import time
+import unicodedata
 from pathlib import Path
 
 from alembic import command
@@ -14,8 +15,14 @@ for folder in (data, exchange):
 engine = create_engine("sqlite:///" + (data / "local.db").as_posix())
 
 
+def search_text(value):
+    normalized = unicodedata.normalize("NFD", (value or "").casefold())
+    return "".join(c for c in normalized if not unicodedata.combining(c))
+
+
 @event.listens_for(engine, "connect")
 def config(conn, _):
+    conn.create_function("search_text", 1, search_text, deterministic=True)
     for opt in ("foreign_keys=ON", "busy_timeout=4000", "secure_delete=ON"):
         conn.execute("PRAGMA " + opt)
 

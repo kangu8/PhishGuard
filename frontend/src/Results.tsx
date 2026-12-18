@@ -26,7 +26,7 @@ const date = (v: number) =>
     timeStyle: "short",
   });
 const empty = t("Sin datos", "No data");
-const levelNames = ["low", "medium", "high", "critical"];
+const levelNames = ["low", "medium", "high", "critical", "unassessed"];
 const states = ["queued", "running", "completed", "partial", "failed"];
 type Filters = Record<string, string>;
 export function HistoryList({
@@ -243,7 +243,7 @@ export function HistoryList({
                 {r.subject ||
                   (r.status === "failed"
                     ? t("Correo ilegible", "Unreadable email")
-                    : r.score == null
+                    : !r.level
                       ? labels[r.status]
                       : t("Sin asunto", "No subject"))}
               </b>
@@ -390,20 +390,26 @@ export function Details({ job }: { job: Job }) {
     t("Adjuntos y QR", "Files & QR"),
     t("Autenticación", "Authentication"),
   ];
-  const instructions = high
-    ? t(
-        "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
-        "Avoid links and attachments. Verify the message with the sender through another channel.",
-      )
-    : job.score
+  const instructions =
+    job.score == null
       ? t(
-          "Comprueba los datos del remitente antes de responder.",
-          "Check the sender’s details before replying.",
+          "No hay suficiente contenido para estimar el riesgo. Comprueba el mensaje por otro canal.",
+          "There is too little content to assess risk. Check the message through another channel.",
         )
-      : t(
-          "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
-          "No scoring signals found. The message could still be fraudulent.",
-        );
+      : high
+        ? t(
+            "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
+            "Avoid links and attachments. Verify the message with the sender through another channel.",
+          )
+        : job.score
+          ? t(
+              "Comprueba los datos del remitente antes de responder.",
+              "Check the sender’s details before replying.",
+            )
+          : t(
+              "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
+              "No scoring signals found. The message could still be fraudulent.",
+            );
   return (
     <>
       <div className="actions">
@@ -433,12 +439,20 @@ export function Details({ job }: { job: Job }) {
         </div>
       </div>
       <section className={job.preview ? "verdict with-mail" : "verdict"}>
-        <div className={"score " + job.level}>
-          <strong>
-            {job.score}
-            <small>/100</small>
-          </strong>
-          <b>{t("Riesgo " + labels[job.level], labels[job.level] + " risk")}</b>
+        <div className={"score " + job.level} role="status">
+          {job.score == null ? (
+            <b>{labels.unassessed}</b>
+          ) : (
+            <>
+              <strong>
+                {job.score}
+                <small>/100</small>
+              </strong>
+              <b>
+                {t("Riesgo " + labels[job.level], labels[job.level] + " risk")}
+              </b>
+            </>
+          )}
         </div>
         <div className="summary">
           {!job.preview && (
@@ -483,13 +497,22 @@ export function Details({ job }: { job: Job }) {
           </div>
           {tab === 0 && (
             <>
-              {job.findings.length === 0 && (
+              {job.score == null ? (
                 <p>
                   {t(
-                    "Si te piden dinero o datos personales, comprueba la solicitud por otro canal.",
-                    "If the sender asks for money or personal information, verify the request through another channel.",
+                    "Guarda el original en formato EML con el cuerpo del mensaje y vuelve a analizarlo. PhishGuard no descifra correos.",
+                    "Save the original email as EML with its message body and scan it again. PhishGuard cannot decrypt emails.",
                   )}
                 </p>
+              ) : (
+                job.findings.length === 0 && (
+                  <p>
+                    {t(
+                      "Si te piden dinero o datos personales, comprueba la solicitud por otro canal.",
+                      "If the sender asks for money or personal information, verify the request through another channel.",
+                    )}
+                  </p>
+                )
               )}
               {[...job.findings]
                 .sort((a, b) => b.points - a.points)
@@ -510,12 +533,14 @@ export function Details({ job }: { job: Job }) {
                     ))}
                   </article>
                 ))}
-              <p className="fine">
-                {t(
-                  "Cada regla suma una sola vez. La escala llega a 100 y no representa una probabilidad.",
-                  "Each rule counts once. The score is capped at 100 and does not represent a probability.",
-                )}
-              </p>
+              {job.score != null && (
+                <p className="fine">
+                  {t(
+                    "Cada regla suma una sola vez. La escala llega a 100 y no representa una probabilidad.",
+                    "Each rule counts once. The score is capped at 100 and does not represent a probability.",
+                  )}
+                </p>
+              )}
             </>
           )}
           {tab === 1 &&

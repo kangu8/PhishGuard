@@ -357,7 +357,7 @@ def history(
         """select * from jobs where {access} and created between :start and :end
  and (:status='' or status=:status) and (:fmt='' or format=:fmt)
  and (:level='' or json_extract(result,'$.level')=:level)
- and (:q='' or instr(lower(json_extract(result,'$.subject')),lower(:q)) or id=:q)
+ and (:q='' or instr(search_text(json_extract(result,'$.subject')),search_text(:q)) or id=:q)
  order by created desc,rowid desc limit 21 offset :offset""",
         u,
         start=start,
@@ -402,7 +402,7 @@ def stats(start: int = 0, u=current_user):
 def detail(id: str, lang: Literal["es", "en"] = "es", u=current_user):
     data = get(id, u)
     owner = data.pop("owner")
-    if owner == u["name"] and data["score"] is not None:
+    if owner == u["name"] and data["status"] in ("completed", "partial"):
         data["preview"], data["preview_ttl"] = reading.read_with_ttl(id)
     data["explanations"] = explanations(data, lang == "en")
     return data
@@ -442,7 +442,7 @@ def report(
     u=current_user,
 ):
     data = get(id, u)
-    if data["score"] is None:
+    if data["status"] not in ("completed", "partial"):
         raise HTTPException(409)
     data.pop("owner")
     data["language"] = lang

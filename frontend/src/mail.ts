@@ -18,6 +18,7 @@ export type MailPreview = {
       | "image"
       | "break";
     text: string;
+    target?: string;
   }[];
   plain: string;
   files: string[];
@@ -72,6 +73,8 @@ export const en =
 export const t = (es: string, eng: string) => (en ? eng : es);
 document.documentElement.lang = t("es", "en");
 export const labels: Record<string, string> = {
+  unassessed: t("Sin evaluar", "Unassessed"),
+  no_body: t("Sin cuerpo legible", "No readable message body"),
   low: t("Bajo", "Low"),
   medium: t("Medio", "Medium"),
   high: t("Alto", "High"),
@@ -126,6 +129,12 @@ export const labels: Record<string, string> = {
     "Attachment contents not inspected",
   ),
   link: t("Enlace ilegible", "Unreadable link"),
+  From: t("Remitente", "From"),
+  Subject: t("Asunto", "Subject"),
+  "Reply-To": t("Responder a", "Reply-To"),
+  label: t("Texto del enlace", "Link text"),
+  "display-name": t("Nombre visible", "Display name"),
+  text: t("Texto", "Text"),
   opaque: t("Contenido no web omitido", "Non-web content omitted"),
   "HTML attachment": t("Adjunto HTML", "HTML attachment"),
   "Attached email": t("Correo adjunto", "Attached email"),

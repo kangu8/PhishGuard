@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from processor.engine import analyze, level
+from processor.engine import analyze
+from scoring import level
 
 root = Path(__file__).parent / "fixtures/synthetic"
 

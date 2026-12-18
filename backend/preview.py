@@ -18,6 +18,9 @@ class Part(BaseModel):
         "text", "bold", "italic", "quote", "heading", "pre", "break", "link", "image"
     ]
     text: str
+    target: str | None = Field(
+        default=None, max_length=509, pattern=r"^(?:[a-z0-9-]|\[[.:]\])+$"
+    )
 
 
 class Preview(BaseModel):
@@ -44,7 +47,7 @@ def expire():
 
 def remember(key, raw):
     try:
-        data = Preview.model_validate(raw).model_dump()
+        data = Preview.model_validate(raw).model_dump(exclude_none=True)
     except ValidationError:
         return
     with lock:

@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from backend import preview
 from backend.db import exchange, execute, now
-from scoring import ENGINE, VERSION, WEIGHTS, level
+from scoring import ENGINE, VERSION, WEIGHTS, verdict
 
 
 class Finding(BaseModel):
@@ -33,8 +33,8 @@ class Result(BaseModel):
     ruleset: str
     engine: str
     subject: str = Field(max_length=90)
-    score: int = Field(ge=0, le=100)
-    level: Literal["low", "medium", "high", "critical"]
+    score: int | None = Field(ge=0, le=100)
+    level: Literal["low", "medium", "high", "critical", "unassessed"]
     coverage: list[str]
     authentication: list[str]
     spf_verified: Literal[False]
@@ -58,10 +58,8 @@ class Result(BaseModel):
             ):
                 raise ValueError("rule")
             seen.add(f.rule_id)
-        if self.score != min(100, sum(weights[r] for r in seen)):
+        if (self.score, self.level) != verdict(seen, self.coverage):
             raise ValueError("score")
-        if self.level != level(self.score):
-            raise ValueError("level")
         return self
 
 
