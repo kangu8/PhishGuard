@@ -1,0 +1,119 @@
+export type Job = {
+  id: string;
+  size: number;
+  engine: string;
+  subject: string;
+  status: string;
+  created: number;
+  format: string;
+  level: string;
+  score: number | null;
+  error: string;
+  sha256: string;
+  ruleset: string;
+  coverage: string[];
+  authentication: string[];
+  indicators: { source: string; value: string; scripts?: string }[];
+  attachments: {
+    declared: string;
+    observed: string;
+    size: number;
+    sha256: string;
+  }[];
+  qr: string[];
+  findings: {
+    rule_id: string;
+    points: number;
+    source: string;
+    evidence: string[];
+  }[];
+};
+export const base = "/api/v1/";
+export function preference(key: "lang" | "theme", value?: string) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+export const en =
+  (new URLSearchParams(location.search).get("lang") || preference("lang")) ===
+  "en";
+export const t = (es: string, eng: string) => (en ? eng : es);
+document.documentElement.lang = t("es", "en");
+export const labels: Record<string, string> = {
+  low: t("Bajo", "Low"),
+  medium: t("Medio", "Medium"),
+  high: t("Alto", "High"),
+  critical: t("Crítico", "Critical"),
+  queued: t("En cola", "Queued"),
+  running: t("Analizando", "Analyzing"),
+  completed: t("Completado", "Completed"),
+  partial: t("Parcial", "Partial"),
+  failed: t("Fallo", "Failed"),
+  REPLY_DOMAIN: t(
+    "La respuesta se dirige a otro dominio",
+    "Replies go to another domain",
+  ),
+  LABEL_TARGET: t(
+    "El enlace apunta a un dominio distinto del visible",
+    "Link target differs from displayed domain",
+  ),
+  PRESSURE: t("Urgencia y petición sensible", "Urgent sensitive request"),
+  TYPE_CONFLICT: t(
+    "El contenido no coincide con PNG",
+    "Content differs from PNG",
+  ),
+  LOOKALIKE: t("Dominio parecido a una marca", "Brand similarity"),
+  QR_DOMAIN: t("El QR contradice su etiqueta", "QR conflicts with its label"),
+  PASSWORD_FIELD: t(
+    "Campo de contraseña en el mensaje",
+    "Password field inside the message",
+  ),
+  ACTIVE_ATTACHMENT: t(
+    "Archivo con extensión de riesgo",
+    "Potentially active file extension",
+  ),
+  DOUBLE_EXTENSION: t("Doble extensión en el adjunto", "Double file extension"),
+  DISPLAY_DOMAIN: t(
+    "El nombre visible indica otro dominio",
+    "The display name claims another domain",
+  ),
+  USERINFO_LINK: t(
+    "El enlace contiene datos antes del servidor",
+    "User information in link",
+  ),
+  IP_LINK: t(
+    "Enlace directo a una dirección IP",
+    "Direct link to an IP address",
+  ),
+  SENDER_SUBDOMAIN: t(
+    "El dominio del remitente está dentro de otro",
+    "Sender domain embedded in another hostname",
+  ),
+  attachment: t(
+    "Adjunto sin inspección interna",
+    "Attachment contents not inspected",
+  ),
+  link: t("Enlace ilegible", "Unreadable link"),
+  opaque: t("Contenido no web omitido", "Non-web content omitted"),
+  "HTML attachment": t("Adjunto HTML", "HTML attachment"),
+  "Attached email": t("Correo adjunto", "Attached email"),
+  forwarded: t(
+    "Correo adjunto analizado sin verificar su autenticación ni calcular su hash individual",
+    "Attached email analyzed without verifying authentication or computing an individual hash",
+  ),
+
+  invalid: t(
+    "Formato no válido o límite superado",
+    "Invalid format or limit exceeded",
+  ),
+  timeout: t("Tiempo agotado", "Timed out"),
+  interrupted: t("Trabajo interrumpido", "Job interrupted"),
+  mime: t("MIME incompleto", "Incomplete MIME"),
+  encoding: t("Codificación", "Encoding"),
+  image: t("Imagen omitida", "Image skipped"),
+  limit: t("Límite", "Limit"),
+  msg_subset: t("Soporte MSG limitado", "Limited MSG support"),
+};

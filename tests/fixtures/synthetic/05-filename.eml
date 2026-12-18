@@ -1,0 +1,41 @@
+From: Laboratorio <test@equipo.example>
+To: test@archivo.example
+Date: Wed, 18 Feb 2026 10:00:00 +0100
+Message-ID: <sample-5@equipo.example>
+Received: from relay.equipo.example by mx.archivo.example; Wed, 18 Feb 2026
+ 10:01:00 +0100
+Subject: =?utf-8?q?=5BSINT=C3=89TICO=5D_Documentaci=C3=B3n?= del trimestre
+Authentication-Results: mx.archivo.example; spf=pass
+ smtp.mailfrom=equipo.example; dkim=pass header.d=equipo.example; dmarc=pass
+ header.from=equipo.example
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="05-filename-0"
+
+--05-filename-0
+Content-Type: multipart/alternative; boundary="05-filename-1"
+
+--05-filename-1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+
+--05-filename-1
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<p>Prueba de nombres de archivo. Adjunto de texto inerte.</p>
+
+--05-filename-1--
+
+--05-filename-0
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+ filename*=utf-8''Revisi%C3%B3n%20anual.pdf.exe
+MIME-Version: 1.0
+
+U1lOVEhFVElDIFRFU1QgT05MWS4gTm8gZXhlY3V0YWJsZSBjb250ZW50Lg==
+
+--05-filename-0--

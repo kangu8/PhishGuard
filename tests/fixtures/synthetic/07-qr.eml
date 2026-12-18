@@ -1,0 +1,55 @@
+From: Laboratorio <test@equipo.example>
+To: test@archivo.example
+Date: Wed, 18 Feb 2026 10:00:00 +0100
+Message-ID: <sample-7@equipo.example>
+Received: from relay.equipo.example by mx.archivo.example; Wed, 18 Feb 2026
+ 10:01:00 +0100
+Subject: =?utf-8?q?=5BSINT=C3=89TICO=5D_Plano_de_la_exposici=C3=B3n?=
+Authentication-Results: mx.archivo.example; spf=pass
+ smtp.mailfrom=equipo.example; dkim=pass header.d=equipo.example; dmarc=pass
+ header.from=equipo.example
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="07-qr-0"
+
+--07-qr-0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+
+--07-qr-0
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="07-qr-2"
+
+--07-qr-2
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<p>Muestra de prueba. C=C3=B3digo QR de laboratorio.</p><img src=3D"cid:place=
+holder" alt=3D"equipo.example">
+
+--07-qr-2
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-ID: <placeholder>
+MIME-Version: 1.0
+Content-Disposition: inline
+
+iVBORw0KGgoAAAANSUhEUgAAAXIAAAFyAQAAAADAX2ykAAAC1ElEQVR4nO1aQY7kIAw0TqQ5Emke
+ME8hX94fhKfMA1ZKjiMl8soG0umsROhLL2xchzTgOli4MbaxIXgFHl+iAyg/D7yQn6H8PPBCfoby
+88AL+RnKzwMv5Gco/w77YyJ6AD9sBrzp49q4JNn4Rn3KgS9wb8x3xJjjohlhM0Rzx8FXJyKqW/9i
+4E35SzqhToxsVz7JEBAO9nv1KQUWMwNuz/fmgwCWDwI3b4YmeMbt9+cCWDvfBSe9GQC7e+V/qM8F
+8Ipwwl35lkjOqjEcX0EaGfbZRLS+W59SYDHz1nwvITJfuI6jqvD5Zk8NWwif36tPMbCcekt+L9+H
+HyY/dPy7mTiyVLX+qPw8SJIfRyvQBE8JkZM1uwZKwKT7mQfWaV/BbuSY+lo28twRTTJS+zZo3/44
+WQa+fz/BuGkFgoUvXfvDX5NceG36o/IL9oeCa7ZEMX7eyx1+kHDrxC8HKr8G/+zYNXN9MuRCPE05
+k/hnWdP7t73/MzxiJ7GgxFexHE3JyBpfNW/fWaKqeH5jzGX3D0PPb8P2ncQXJzccBJNMQ/yckiTN
+j5q0L8iFK7aMj4R7fkRiWrVv0/alGFXFInQ4xC5NNf9tPf817hfXnpcBCOzvnvwwc/77uQJPjZu3
+vlL9Ufll9WcC479WsSWvbD35USrRx+q07mer9+/Mo0csxZewC/05caTxVdP1Kyu50MqtVx2B/5Lp
+j0nhdHwJrlX/cuDN+ydpktaNRTopO+7UYQ/OZ3qqWP9y4F3zI4a86oeqVSpyuD0dFmj+26h95/2a
+3fs34FC60vrzf8I3Y3gQlDclCDGXtLurf27//Re4P8fIrctPvpYT40la67rVuKlG/VH5Rfa17IqX
+OJEXffJjH9omSdqxgkj3Mw+suD8HnqrO6f3oGG5pfNV8/ySETyxt0GHpLfqg8rPAvPgvKD8PvJCf
+ofw88EJ+hvLzwAv5GcrPo7b9+QNbX/0Row7ooQAAAABJRU5ErkJggg==
+
+--07-qr-2--
+
+--07-qr-0--

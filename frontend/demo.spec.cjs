@@ -1,6 +1,4 @@
 const { test, expect } = require("@playwright/test");
-const { execFileSync } = require("node:child_process");
-const crypto = require("node:crypto");
 test("synthetic workflow", async ({ page }) => {
   const origin = "http://127.0.0.1:8080";
   const problems = [];
@@ -43,56 +41,67 @@ test("synthetic workflow", async ({ page }) => {
     });
   };
   await page.goto(origin);
-  await expect(page.locator("[name=code]")).toBeVisible();
-  const code = process.env.PG_CONTAINER
-    ? require("fs").readFileSync("/tmp/code", "utf8").trim()
-    : execFileSync(
-        "docker",
-        [
-          "compose",
-          "-p",
-          process.env.COMPOSE_PROJECT_NAME || "phishguardqa",
-          "exec",
-          "-T",
-          "api",
-          "python",
-          "-m",
-          "backend.setup",
-        ],
-        { encoding: "utf8" },
-      ).trim();
-  await page.locator("[name=code]").fill(code);
-  await page.locator("[name=name]").fill("demo");
-  await page.locator("[name=password]").fill(crypto.randomUUID());
-  await button("Crear cuenta");
+
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Elegir correo" }),
+  ).toBeVisible();
+  await shot("upload");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("mobile-upload");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "not-mail.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Synthetic"),
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button("Cerrar");
+  const back = () =>
+    page.getByText("Analizar otro correo", { exact: true }).click();
   for (const [name, n] of [
     ["01-control", 0],
     ["02-reply", 15],
     ["03-link", 50],
   ]) {
-    await button("Nuevo análisis");
-    await page.locator("input[type=file]").waitFor({ state: "attached" });
-    if (n === 50) await shot("upload");
     await page
       .locator("input[type=file]")
       .setInputFiles("../tests/fixtures/synthetic/" + name + ".eml");
     await expect(page.locator(".score strong")).toHaveText(n + "/100", {
       timeout: 35000,
     });
+    if (n === 50) await shot("overview");
+    await back();
+  }
+  for (const [index, n] of [
+    [3, 0],
+    [2, 55],
+    [1, 50],
+    [0, 95],
+  ]) {
+    await page.locator(".sample").nth(index).click();
+    await expect(page.locator(".score strong")).toHaveText(n + "/100", {
+      timeout: 35000,
+    });
+    if (n === 50) {
+      await button("Adjuntos y QR");
+      await expect(page.getByText(/QR · sala/)).toBeVisible();
+    }
+    if (n !== 95) await back();
   }
   await page.reload();
-  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("article")).toHaveCount(3);
   await shot("detail");
   await button("Autenticación");
   await expect(page.getByText(/sin verificar/)).toBeVisible();
-  await button("Evidencias");
+  await button("Señales");
   for (const f of ["JSON", "PDF"]) {
     const download = page.waitForEvent("download");
     await page.getByText(f, { exact: true }).click();
     const file = await download;
     const bytes = require("fs").readFileSync(await file.path());
     if (f === "JSON") {
-      expect(JSON.parse(bytes).score).toBe(50);
+      expect(JSON.parse(bytes).score).toBe(95);
       if (process.env.PG_CONTAINER)
         require("fs").writeFileSync("/work/docs/assets/spanish.json", bytes);
     } else {
@@ -101,22 +110,30 @@ test("synthetic workflow", async ({ page }) => {
         require("fs").writeFileSync("/work/docs/assets/demo.pdf", bytes);
     }
   }
-  await button("Resumen");
-  await expect(page.locator(".row")).toHaveCount(3);
-  await shot("overview");
-  await button("Historial");
+  await page.getByRole("link", { name: "Historial", exact: true }).click();
+  await expect(page.locator(".row")).toHaveCount(7);
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(page.getByText("Buscar y filtrar")).toBeVisible();
   await shot("history");
+  await page.getByRole("searchbox").fill("Acta");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await page.getByRole("searchbox").fill("");
+  await expect(page.locator(".row")).toHaveCount(7);
   await button("Tema");
   await button("EN");
-  await expect(page.getByText("Search and filter")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".row")).toHaveCount(3);
+  await expect(page.locator(".row")).toHaveCount(7);
   await shot("mobile-history");
   await page.locator(".row").first().click();
-  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("article")).toHaveCount(3);
   await shot("mobile");
+  for (const value of await page.locator(".rule strong").all()) {
+    expect(
+      await value.evaluate(
+        (e) => e.clientHeight / parseFloat(getComputedStyle(e).fontSize),
+      ),
+    ).toBeLessThan(2);
+  }
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toHaveCount(1);
   await page.setViewportSize({ width: 720, height: 450 });
@@ -135,7 +152,7 @@ test("synthetic workflow", async ({ page }) => {
   await page.evaluate(() => (document.documentElement.style.zoom = "100%"));
 
   page.on("dialog", (d) => d.accept());
-  await button("Delete");
-  await expect(page.locator(".row")).toHaveCount(2);
+  await button("Delete analysis");
+  await expect(page.locator(".row")).toHaveCount(6);
   expect(problems).toEqual([]);
 });

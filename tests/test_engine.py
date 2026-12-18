@@ -13,6 +13,7 @@ root = Path(__file__).parent / "fixtures/synthetic"
 )
 def test_a03(case):
     r = analyze((root / case["file"]).read_bytes(), "eml")
+    assert r["ruleset"] == json.loads((root / "expected.json").read_text())["ruleset"]
     assert (
         r["score"],
         r["level"],

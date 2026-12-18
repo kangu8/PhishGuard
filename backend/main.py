@@ -2,6 +2,7 @@ import hashlib
 import json
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from argon2 import PasswordHasher
@@ -25,6 +26,7 @@ from backend.jobs import clear, loop
 from backend.local_services import configure
 from backend.providers import dispatch, names, preview, registry
 from backend.report import describe, pdf
+from scoring import ENGINE, VERSION
 
 
 @asynccontextmanager
@@ -39,10 +41,7 @@ async def lifespan(app):
     worker.join()
 
 
-app = FastAPI(
-    lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url="/api/v1/openapi.json"
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+accounts = APIRouter(prefix="/api/v1")
 api = APIRouter(prefix="/api/v1")
 passwords = PasswordHasher()
 attempts = []
@@ -61,17 +60,14 @@ def error(req, status):
     )
 
 
-@app.exception_handler(HTTPException)
 async def reject(req, exc):
     return error(req, exc.status_code)
 
 
-@app.exception_handler(RequestValidationError)
 async def invalid(req, exc):
     return error(req, 422)
 
 
-@app.middleware("http")
 async def guard(req: Request, next_handler):
     if req.method != "GET":
         if req.headers.get("x-phishguard") != "1" or req.headers.get("origin") not in (
@@ -137,8 +133,10 @@ def live():
 
 
 @api.get("/health/ready")
-def ready():
-    return {"setup": not execute("select 1 from users limit 1")}
+def ready(req: Request):
+    if req.app.state.direct:
+        return {"ready": True, "mode": "local"}
+    return {"setup": not execute("select 1 from users where role!='local' limit 1")}
 
 
 def rate():
@@ -149,7 +147,7 @@ def rate():
         attempts.append(now())
 
 
-@api.post("/auth/setup")
+@accounts.post("/auth/setup")
 def setup(body: Setup):
     rate()
     credential = passwords.hash(body.password)
@@ -168,7 +166,7 @@ def setup(body: Setup):
     return {"created": True}
 
 
-@api.post("/auth/login")
+@accounts.post("/auth/login")
 def login(body: Login, res: Response, req: Request):
     rate()
     rows = execute("select credential from users where name=:n", n=body.name)
@@ -191,19 +189,19 @@ def login(body: Login, res: Response, req: Request):
     return {"ok": True}
 
 
-@api.get("/auth/me")
+@accounts.get("/auth/me")
 def me(u=current_user):
     return u
 
 
-@api.post("/auth/logout")
+@accounts.post("/auth/logout")
 def logout(req: Request, res: Response):
     execute("delete from sessions where hash=:h", h=digest(req.cookies.get("pg", "")))
     res.delete_cookie("pg")
     return {}
 
 
-@api.get("/users")
+@accounts.get("/users")
 def users(u=administrator):
     return dict(
         users=execute("select name,role from users"),
@@ -211,7 +209,7 @@ def users(u=administrator):
     )
 
 
-@api.post("/users")
+@accounts.post("/users")
 def create(body: Account, u=administrator):
     if not execute(
         "insert or ignore into users values(:n,:p,:r)",
@@ -224,7 +222,7 @@ def create(body: Account, u=administrator):
     return {}
 
 
-@api.put("/users/{name}")
+@accounts.put("/users/{name}")
 def role(name: str, role: Literal["admin", "analyst", "reader"], u=administrator):
     if u["name"] == name:
         raise HTTPException(403)
@@ -240,7 +238,7 @@ def role(name: str, role: Literal["admin", "analyst", "reader"], u=administrator
     return {}
 
 
-@api.put("/retention")
+@accounts.put("/retention")
 def retention(days: int, u=administrator):
     if not 1 <= days <= 365:
         raise HTTPException(422)
@@ -248,7 +246,7 @@ def retention(days: int, u=administrator):
     return {}
 
 
-ACCESS = "(:role='admin' or (:role='analyst' and owner=:name) or (:role='reader' and jobs.id in (select job from shares where name=:name)))"
+ACCESS = "((:role='admin' and owner not like 'local:%') or (:role in ('analyst','local') and owner=:name) or (:role='reader' and jobs.id in (select job from shares where name=:name)))"
 
 
 def scoped(sql, u, **kw):
@@ -274,6 +272,23 @@ def writer(u):
         raise HTTPException(403)
 
 
+EXAMPLES = {
+    "form": "04-form.eml",
+    "filename": "05-filename.eml",
+    "calendar": "06-calendar.eml",
+    "qr": "07-qr.eml",
+}
+
+
+@api.post("/examples/{example}", status_code=202)
+def example_analysis(example: str, response: Response, u=current_user):
+    writer(u)
+    if example not in EXAMPLES:
+        raise HTTPException(404)
+    raw = (Path("tests/fixtures/synthetic") / EXAMPLES[example]).read_bytes()
+    return enqueue(raw, "eml", response, u)
+
+
 @api.post("/analyses", status_code=202)
 def upload(file: UploadFile, response: Response, u=current_user):
     writer(u)
@@ -285,23 +300,38 @@ def upload(file: UploadFile, response: Response, u=current_user):
         raise HTTPException(422)
     if len(raw) > 10485760:
         raise HTTPException(413)
+    return enqueue(raw, fmt, response, u)
+
+
+def enqueue(raw, fmt, response, u):
     key = token()
     path = exchange / (key + ".raw")
     path.write_bytes(raw)
     try:
-        if not execute(
-            """insert into jobs(id,owner,created,format,size,sha256,status,deadline)
-  select :id,:owner,:t,:fmt,:size,:sha,'queued',:deadline where
-  (select count(*) from jobs where status in ('running','queued'))<8""",
-            id=key,
-            owner=u["name"],
-            t=now(),
-            fmt=fmt,
-            size=len(raw),
-            sha=hashlib.sha256(raw).hexdigest(),
-            deadline=now() + 270,
-        ):
-            raise HTTPException(429)
+        params = {
+            "id": key,
+            "owner": u["name"],
+            "t": now(),
+            "fmt": fmt,
+            "size": len(raw),
+            "sha": hashlib.sha256(raw).hexdigest(),
+            "deadline": now() + 270,
+            "engine": ENGINE,
+            "ruleset": VERSION,
+        }
+        with engine.begin() as conn:
+            if u["role"] == "local":
+                conn.execute(
+                    text("insert or ignore into users values(:owner,'','local')"),
+                    params,
+                )
+            if not conn.execute(
+                text("""insert into jobs(id,owner,created,format,size,sha256,status,deadline,engine,ruleset)
+            select :id,:owner,:t,:fmt,:size,:sha,'queued',:deadline,:engine,:ruleset where
+            (select count(*) from jobs where status in ('running','queued'))<8"""),
+                params,
+            ).rowcount:
+                raise HTTPException(429)
     except Exception:
         path.unlink(missing_ok=True)
         raise
@@ -367,10 +397,12 @@ def stats(start: int = 0, u=current_user):
 
 @api.get("/analyses/{id}")
 def detail(id: str, u=current_user):
-    return get(id, u)
+    data = get(id, u)
+    data.pop("owner")
+    return data
 
 
-@api.put("/analyses/{id}/share")
+@accounts.put("/analyses/{id}/share")
 def share(id: str, name: str, grant: bool, u=administrator):
     get(id, u)
     if not execute("select 1 from users where name=:n and role='reader'", n=name):
@@ -438,7 +470,7 @@ def enrich(id: str, provider: str, confirmed: dict, u=current_user):
     return result
 
 
-@api.get("/auth/session")
+@accounts.get("/auth/session")
 def session(req: Request):
     try:
         return user(req)
@@ -446,4 +478,43 @@ def session(req: Request):
         return None
 
 
-app.include_router(api)
+def workspace(req: Request, response: Response):
+    # Local access is bound to this browser, never to a pre-existing account.
+    sid = req.cookies.get("pg_local", "")
+    if len(sid) != 48 or any(c not in "0123456789abcdef" for c in sid):
+        sid = token()
+    if req.method == "POST":
+        response.set_cookie(
+            "pg_local",
+            sid,
+            httponly=True,
+            samesite="strict",
+            secure=req.url.scheme == "https",
+            max_age=30 * 86400,
+        )
+    return {"role": "local", "name": "local:" + digest(sid)}
+
+
+def build_app(*, direct=True):
+    service = FastAPI(
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/v1/openapi.json",
+    )
+    service.state.direct = direct
+    service.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]
+    )
+    service.add_exception_handler(HTTPException, reject)
+    service.add_exception_handler(RequestValidationError, invalid)
+    service.middleware("http")(guard)
+    service.include_router(api)
+    if direct:
+        service.dependency_overrides[user] = workspace
+    else:
+        service.include_router(accounts)
+    return service
+
+
+app = build_app()

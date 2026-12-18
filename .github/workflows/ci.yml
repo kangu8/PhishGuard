@@ -20,10 +20,10 @@ jobs:
         run: |
           pipx install uv
           uv sync --frozen
-          uv run --frozen ruff check backend processor tests
-          uv run --frozen ruff format --check backend processor tests
+          uv run --frozen ruff check backend processor tests scoring.py
+          uv run --frozen ruff format --check backend processor tests scoring.py
           uv run --frozen python -m pytest -q
-          uv run --frozen bandit -r backend processor -ll
+          uv run --frozen bandit -r backend processor scoring.py -ll
       - if: matrix.suite == 'browser'
         env:
           COMPOSE_PROJECT_NAME: phishguardqa
@@ -38,7 +38,7 @@ jobs:
       - if: matrix.suite == 'security'
         run: |
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks git /repo --redact
-          docker run --rm -v "$PWD:/src:ro" semgrep/semgrep semgrep scan --metrics=off --config p/python --error backend processor
+          docker run --rm -v "$PWD:/src:ro" semgrep/semgrep semgrep scan --metrics=off --config p/python --error backend processor scoring.py
           docker run --rm -v "$PWD:/src:ro" aquasec/trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /src
           docker compose -p pgscan build
           for service in api worker web; do

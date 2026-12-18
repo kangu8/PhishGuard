@@ -20,9 +20,11 @@ def test_a02_a09_a10_a11(tmp_path, monkeypatch):
     for module in (db, main, jobs):
         monkeypatch.setattr(module, "exchange", tmp_path)
 
+    team = main.build_app(direct=False)
+
     def client():
         return TestClient(
-            main.app, base_url="http://localhost/api/v1/", headers={"X-PhishGuard": "1"}
+            team, base_url="http://localhost/api/v1/", headers={"X-PhishGuard": "1"}
         )
 
     attempts = []

@@ -6,7 +6,8 @@ import unicodedata
 from difflib import SequenceMatcher
 from email import policy
 from email.parser import BytesParser
-from urllib.parse import urlsplit
+from ipaddress import ip_address
+from urllib.parse import urljoin, urlsplit
 
 import olefile
 import tldextract
@@ -14,21 +15,12 @@ import zxingcpp
 from bs4 import BeautifulSoup
 from PIL import Image
 
+from processor.signals import attachment_signals, inspect_target, pressure
+from scoring import ENGINE, VERSION, WEIGHTS, level
+
 suffix = tldextract.TLDExtract(
     suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True
 )
-weights = {
-    "REPLY_DOMAIN": 15,
-    "LABEL_TARGET": 35,
-    "TYPE_CONFLICT": 20,
-    "LOOKALIKE": 20,
-    "PRESSURE": 10,
-    "QR_DOMAIN": 15,
-}
-
-
-def level(n):
-    return ["low", "medium", "high", "critical"][sum(n >= x for x in (25, 50, 80))]
 
 
 def domain(name):
@@ -46,13 +38,18 @@ def domain(name):
 def web(s):
     try:
         u = urlsplit(s if "://" in s else "https://" + s)
-        return domain(u.hostname) if u.scheme in ("http", "https") else ""
+        if u.scheme not in ("http", "https"):
+            return ""
+        try:
+            return str(ip_address(u.hostname))
+        except ValueError:
+            return domain(u.hostname)
     except ValueError:
         return ""
 
 
 def safe(s):
-    s = re.sub(r"\S*(?:@|://|\?|=)\S*", "[…]", str(s))
+    s = re.sub(r"\S*(?:@|://|\?|=)\S*", "[…]", str(s)[:600])
     return re.sub(r"[^\w \[\]…()-]", " ", s)[:90]
 
 
@@ -118,7 +115,7 @@ def analyze(raw, fmt):
             rule,
             {
                 "rule_id": rule,
-                "points": weights[rule],
+                "points": WEIGHTS[rule],
                 "source": source,
                 "evidence": [],
             },
@@ -138,7 +135,7 @@ def analyze(raw, fmt):
         scripts = {
             unicodedata.name(ch, "").split(" ")[0] for ch in display if ch.isalpha()
         }
-        value = d.replace(".", "[.]")
+        value = d.replace(".", "[.]").replace(":", "[:]")
         if len(indicators) < 200:
             indicators.append(
                 {
@@ -159,42 +156,105 @@ def analyze(raw, fmt):
                 hit("LOOKALIKE", source, value + " / " + brand.replace(".", "[.]"))
         return value
 
-    def addresses(k):
-        return [
-            observe(domain(a.domain), k)
-            for header in m.get_all(k, [])
-            for a in header.addresses
-            if a.username and a.domain
-        ]
+    def inspect_headers(message, origin):
+        def addresses(k):
+            return [
+                observe(domain(a.domain), origin or k)
+                for header in message.get_all(k, [])
+                for a in header.addresses
+                if a.username and a.domain
+            ]
 
-    senders = addresses("From")
-    for reply in addresses("Reply-To"):
-        for sender in senders:
-            if reply and sender and sender != reply:
-                hit("REPLY_DOMAIN", "Reply-To", sender + " → " + reply)
+        senders = addresses("From")
+        sender_domains = {s.replace("[.]", ".") for s in senders if s}
+        for header in message.get_all("From", []):
+            for addr in header.addresses:
+                actual = domain(addr.domain)
+                for name in re.findall(r"@([\w.-]+)", addr.display_name or ""):
+                    display = domain(name)
+                    if actual and display and display != actual:
+                        hit(
+                            "DISPLAY_DOMAIN",
+                            origin or "From",
+                            observe(display, "display-name")
+                            + " → "
+                            + actual.replace(".", "[.]"),
+                        )
+        pressure(str(message.get("Subject", ""))[:500], origin or "Subject", hit)
+
+        for reply in addresses("Reply-To"):
+            for sender in senders:
+                if reply and sender and sender != reply:
+                    hit("REPLY_DOMAIN", origin or "Reply-To", sender + " → " + reply)
+        for row in message.get_all("Received", [])[:20]:
+            for h in re.findall(r"(?:from|by)\s+([\w.-]+)", str(row), re.IGNORECASE):
+                observe(domain(h), "Received")
+        return sender_domains
+
     auth = re.findall(
         r"\b(?:spf|dkim|dmarc)=(?:pass|fail|softfail|neutral|none|temperror|permerror)\b",
         " ".join(map(str, m.get_all("Authentication-Results", []))).lower(),
     )[:40]
-    for row in m.get_all("Received", [])[:20]:
-        for h in re.findall(r"(?:from|by)\s+([\w.-]+)", str(row), re.IGNORECASE):
-            observe(domain(h), "Received")
-    parts = list(m.walk())
-    labels = {}
+    parts = []
     total = 0
 
-    def depth(p, n=0):
-        if n > 8:
+    def collect(part, context, depth=0):
+        if depth > 8 or len(parts) >= 50:
             raise ValueError
-        if p.is_multipart():
-            for child in p.iter_parts():
-                depth(child, n + 1)
+        parts.append((part, context))
+        if part.is_multipart():
+            nested = part.get_content_type() in ("message/rfc822", "message/global")
+            for child in part.iter_parts():
+                if nested:
+                    gaps.add("forwarded")
+                collect(child, child if nested else context, depth + 1)
 
-    depth(m)
-    if len(parts) > 50:
-        raise ValueError
+    collect(m, m)
+    domains = {m: inspect_headers(m, "")}
+    labels = {}
+
+    def scan_url(value, source, context):
+        return inspect_target(value, source, domains[context], domain, observe, hit)
+
+    def scan_text(t, html, source, context):
+        markup = False
+        if len(t) > 300000:
+            gaps.add("limit")
+            t = t[:300000]
+        if html:
+            soup = BeautifulSoup(t, "html.parser")
+            markup = soup.find(True) is not None
+            base = soup.find("base", href=True)
+            for img in soup.select('img[src^="cid:"][alt]'):
+                labels[context, img["src"][4:]] = img["alt"]
+            for field in soup.find_all("input"):
+                if field.get("type", "").strip().lower() == "password":
+                    hit("PASSWORD_FIELD", source, "input[type=password]")
+            for link in soup.select("a[href],area[href]"):
+                href = link["href"].strip()
+                if base:
+                    try:
+                        href = urljoin(base["href"], href)
+                    except ValueError:
+                        gaps.add("link")
+                dest = scan_url(href, source, context)
+                label = link.get_text(strip=True) or link.get("alt", "")
+                if re.fullmatch(
+                    r"(?:https?://)?[\w.-]+\.[\w-]+(?:/\S*)?", label, re.IGNORECASE
+                ):
+                    shown = observe(web(label), "label")
+                    if shown and dest and shown != dest:
+                        hit("LABEL_TARGET", source, shown + " → " + dest)
+            t = soup.get_text(" ", strip=True)
+        for url in re.findall(r"https?://[^\s<>]+", t, re.IGNORECASE):
+            scan_url(url.rstrip(".,;:!?)"), "text", context)
+        pressure(t, source, hit)
+        return markup
+
     images = []
-    for p in parts:
+    for p, context in parts:
+        if context not in domains:
+            domains[context] = inspect_headers(context, "Attached email")
         if p.defects:
             gaps.add("mime")
         if p.is_multipart():
@@ -204,46 +264,32 @@ def analyze(raw, fmt):
         if total > 20971520:
             raise ValueError
         mime = p.get_content_type()
-        if (
-            mime in ("text/plain", "text/html")
-            and not p.get_filename()
-            and p.get_content_disposition() != "attachment"
-        ):
+        filename = p.get_filename() or ""
+        is_file = bool(filename) or p.get_content_disposition() == "attachment"
+        is_html = mime == "text/html" or filename.lower().endswith(
+            (".html", ".htm", ".shtml", ".xhtml")
+        )
+        markup = False
+        if mime == "text/plain" or is_html:
             try:
-                t = data.decode(p.get_content_charset() or "ascii")
+                t = data.decode(p.get_content_charset() or "utf-8-sig")
             except (UnicodeError, LookupError):
                 gaps.add("encoding")
                 t = data.decode(errors="replace")
-            if len(t) > 300000:
-                gaps.add("limit")
-                t = t[:300000]
-            if mime == "text/html":
-                soup = BeautifulSoup(t, "html.parser")
-                for img in soup.select('img[src^="cid:"][alt]'):
-                    labels[img["src"][4:]] = img["alt"]
-                for link in soup.select("a[href]"):
-                    dest = observe(web(link["href"]), "href")
-                    label = link.get_text(strip=True)
-                    if re.fullmatch(
-                        r"(?:https?://)?[\w.-]+\.[\w-]+(?:/\S*)?", label, re.IGNORECASE
-                    ):
-                        shown = observe(web(label), "label")
-                        if shown and dest and shown != dest:
-                            hit("LABEL_TARGET", "HTML", shown + " → " + dest)
-                t = soup.get_text(" ", strip=True)
-            for url in re.findall(r"https?://[^\s<>]+", t, re.IGNORECASE):
-                observe(web(url), "text")
-            for sentence in re.split(r"[.!?\n]", t.lower()):
-                a = re.search(
-                    r"\b(urgent[e]?|immediately|ahora|inmediatamente)\b", sentence
-                )
-                b = re.search(
-                    r"\b(verify|send|confirm|envía|verifica|confirma)\b.{0,50}\b(password|credentials|contraseña|credenciales)\b",
-                    sentence,
-                )
-                if a and b:
-                    hit("PRESSURE", mime, a[0] + " + " + b[1] + " … " + b[2])
-        else:
+            markup = scan_text(
+                t,
+                is_html,
+                "Attached email"
+                if context is not m
+                else "HTML attachment"
+                if is_html and is_file
+                else "HTML"
+                if is_html
+                else "text/plain",
+                context,
+            )
+        if is_file or mime not in ("text/plain", "text/html"):
+            attachment_signals(filename, hit)
             kind = next(
                 (
                     v
@@ -258,6 +304,10 @@ def analyze(raw, fmt):
                 ),
                 "unknown",
             )
+            if kind == "unknown" and markup:
+                kind = "html"
+            if kind in ("pdf", "zip") or (kind == "unknown" and mime != "text/plain"):
+                gaps.add("attachment")
             item = {
                 "declared": safe(mime.replace("/", " ")),
                 "observed": kind,
@@ -265,15 +315,17 @@ def analyze(raw, fmt):
                 "sha256": hashlib.sha256(data).hexdigest(),
             }
             attachments.append(item)
-            if mime == "image/png" and kind not in ("unknown", "png"):
+            if mime == "image/png" and kind not in ("unknown", "png", "html"):
                 hit("TYPE_CONFLICT", "MIME", "PNG → " + kind)
             if kind in ("png", "jpeg", "gif"):
-                images.append((data, item, str(p.get("Content-ID", "")).strip("<>")))
+                images.append(
+                    (data, item, context, str(p.get("Content-ID", "")).strip("<>"))
+                )
             elif mime.startswith("image/"):
                 gaps.add("image")
         if p.defects:
             gaps.add("mime")
-    for data, item, cid in images:
+    for data, item, context, cid in images:
         try:
             with Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "GIF"]) as im:
                 if im.width * im.height > 12000000:
@@ -283,12 +335,12 @@ def analyze(raw, fmt):
                     im.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode
                 ):
                     target = (
-                        observe(web(code.text), "QR")
+                        scan_url(code.text, "QR", context)
                         if re.match("https?://", code.text, re.IGNORECASE)
                         else ""
                     )
                     qr.append(target or "opaque")
-                    label = labels.get(cid, "")
+                    label = labels.get((context, cid), "") if cid else ""
                     shown = (
                         web(label).replace(".", "[.]")
                         if re.fullmatch(r"(?:https?://)?[\w.-]+", label)
@@ -300,6 +352,8 @@ def analyze(raw, fmt):
             gaps.add("image")
     score = min(100, sum(i["points"] for i in hits.values()))
     return {
+        "ruleset": VERSION,
+        "engine": ENGINE,
         "subject": safe(m["Subject"] or ""),
         "score": score,
         "level": level(score),

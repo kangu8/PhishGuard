@@ -1,0 +1,44 @@
+From: "prueba@comite.example" <test@equipo.example>
+To: test@archivo.example
+Date: Wed, 18 Feb 2026 10:00:00 +0100
+Message-ID: <sample-4@equipo.example>
+Received: from relay.equipo.example by mx.archivo.example; Wed, 18 Feb 2026
+ 10:01:00 +0100
+Subject: =?utf-8?q?=5BSINT=C3=89TICO=5D_Acta_del_comit=C3=A9_de_revisi=C3=B3?=
+ =?utf-8?q?n?=
+Authentication-Results: mx.archivo.example; spf=pass
+ smtp.mailfrom=equipo.example; dkim=pass header.d=equipo.example; dmarc=pass
+ header.from=equipo.example
+MIME-Version: 1.0
+Reply-To: test@otro.example
+Content-Type: multipart/mixed; boundary="04-form-0"
+
+--04-form-0
+Content-Type: multipart/alternative; boundary="04-form-1"
+
+--04-form-1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+
+--04-form-1
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+MIME-Version: 1.0
+
+PHA+TGFib3JhdG9yaW8gZGUgZm9ybXVsYXJpb3MuIERvY3VtZW50byBkZSBwcnVlYmEuPC9wPg0K
+
+--04-form-1--
+
+--04-form-0
+Content-Type: text/html
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="muestra.html"
+MIME-Version: 1.0
+
+PCFkb2N0eXBlIGh0bWw+PHRpdGxlPk5vbi1mdW5jdGlvbmFsIFFBIGZpeHR1cmU8L3RpdGxlPjxw
+PkRpc2FibGVkIHRlc3QgY29udHJvbDwvcD48aW5wdXQgZGlzYWJsZWQgdHlwZT0icGFzc3dvcmQi
+Pg==
+
+--04-form-0--

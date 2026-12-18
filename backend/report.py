@@ -40,9 +40,9 @@ def pdf(data, english):
             if y < 66:
                 if y:
                     doc.showPage()
-                doc.setFillColorRGB(0.04, 0.08, 0.14)
+                doc.setFillColorRGB(0.11, 0.14, 0.14)
                 doc.rect(0, 766, 595, 76, fill=1, stroke=0)
-                doc.setFillColorRGB(0.25, 0.85, 0.9)
+                doc.setFillColorRGB(0.99, 0.98, 0.95)
                 doc.setFont("Helvetica-Bold", 19)
                 doc.drawString(40, 794, "PhishGuard")
                 doc.setFont("Helvetica", 11)
@@ -56,7 +56,7 @@ def pdf(data, english):
                 y = 730
             if title:
                 y -= 9
-            doc.setFillColorRGB(0.03, 0.35, 0.4) if title else doc.setFillColorRGB(
+            doc.setFillColorRGB(0.67, 0.15, 0.07) if title else doc.setFillColorRGB(
                 0.06, 0.12, 0.19
             )
             doc.setFont("Helvetica-Bold" if title else "Courier", 13 if title else 10)
@@ -70,6 +70,12 @@ def pdf(data, english):
             y -= 21 if title else 15
 
     def localized(code):
+        if code == "forwarded":
+            return (
+                "attached email without separate hash or verification"
+                if english
+                else "correo adjunto sin hash ni verificación propios"
+            )
         if english:
             return code
         return {
@@ -81,6 +87,8 @@ def pdf(data, english):
             "partial": "parcial",
             "image": "imagen omitida",
             "mime": "MIME incompleto",
+            "attachment": "adjunto sin inspección interna",
+            "link": "enlace no interpretable",
             "encoding": "codificación",
             "limit": "límite alcanzado",
             "msg_subset": "soporte MSG limitado",

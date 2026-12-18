@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.db import exchange, execute, now
+from scoring import ENGINE, VERSION, WEIGHTS, level
 
 
 class Finding(BaseModel):
@@ -19,7 +20,7 @@ class Finding(BaseModel):
 class Attachment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     declared: str = Field(max_length=90)
-    observed: Literal["jpeg", "gif", "png", "pdf", "zip", "unknown"]
+    observed: Literal["jpeg", "gif", "png", "html", "pdf", "zip", "unknown"]
     size: int = Field(ge=0, le=20971520)
     sha256: str = Field(pattern="^[a-f0-9]{64}$")
     pixels: list[int] | None = None
@@ -28,6 +29,8 @@ class Attachment(BaseModel):
 class Result(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
+    ruleset: str
+    engine: str
     subject: str = Field(max_length=90)
     score: int = Field(ge=0, le=100)
     level: Literal["low", "medium", "high", "critical"]
@@ -42,14 +45,9 @@ class Result(BaseModel):
 
     @model_validator(mode="after")
     def consistent(self):
-        weights = {
-            "REPLY_DOMAIN": 15,
-            "LABEL_TARGET": 35,
-            "TYPE_CONFLICT": 20,
-            "LOOKALIKE": 20,
-            "PRESSURE": 10,
-            "QR_DOMAIN": 15,
-        }
+        if self.ruleset != VERSION or self.engine != ENGINE:
+            raise ValueError("version")
+        weights = WEIGHTS
         seen = set()
         for f in self.findings:
             if (
@@ -61,12 +59,7 @@ class Result(BaseModel):
             seen.add(f.rule_id)
         if self.score != min(100, sum(weights[r] for r in seen)):
             raise ValueError("score")
-        if (
-            self.level
-            != ["low", "medium", "high", "critical"][
-                sum(self.score >= i for i in [25, 50, 80])
-            ]
-        ):
+        if self.level != level(self.score):
             raise ValueError("level")
         return self
 
@@ -142,6 +135,9 @@ def cleanup():
     cutoff = now() - execute("select days from settings")[0]["days"] * 86400
     for job in execute("delete from jobs where created<:t returning id", t=cutoff):
         clear(job["id"])
+    execute(
+        "delete from users where role='local' and not exists(select 1 from jobs where owner=users.name)"
+    )
     execute("delete from audit where created<:t", t=cutoff)
     keys = {
         j["id"]

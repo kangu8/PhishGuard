@@ -1,0 +1,44 @@
+From: Laboratorio <test@equipo.example>
+To: test@archivo.example
+Date: Wed, 18 Feb 2026 10:00:00 +0100
+Message-ID: <sample-6@equipo.example>
+Received: from relay.equipo.example by mx.archivo.example; Wed, 18 Feb 2026
+ 10:01:00 +0100
+Subject: =?utf-8?q?=5BSINT=C3=89TICO=5D_Confirmaci=C3=B3n?= de reserva
+Authentication-Results: mx.archivo.example; spf=pass
+ smtp.mailfrom=equipo.example; dkim=pass header.d=equipo.example; dmarc=pass
+ header.from=equipo.example
+MIME-Version: 1.0
+Reply-To: info@agenda.equipo.example
+Content-Type: multipart/mixed; boundary="06-calendar-0"
+
+--06-calendar-0
+Content-Type: multipart/alternative; boundary="06-calendar-1"
+
+--06-calendar-1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+
+--06-calendar-1
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+MIME-Version: 1.0
+
+PHA+UHJ1ZWJhIGRlIGFnZW5kYSB5IGdlc3RvciBleHRlcm5vLjwvcD48YSBocmVmPSJodHRwczov
+L2V2ZW50b3MuZXhhbXBsZS9jYWxlbmRhciI+Q2FsZW5kYXJpbzwvYT4gPGEgaHJlZj0iaHR0cHM6
+Ly93d3cuZXF1aXBvLmV4YW1wbGUiPmVxdWlwby5leGFtcGxlPC9hPg0K
+
+--06-calendar-1--
+
+--06-calendar-0
+Content-Type: text/calendar
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="agenda.ics"
+MIME-Version: 1.0
+
+QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KUFJPRElEOi0vL1FBLy9UZXN0Ly9FTg0KRU5E
+OlZDQUxFTkRBUg0K
+
+--06-calendar-0--
