@@ -4,12 +4,15 @@ from io import BytesIO
 
 from reportlab.pdfgen.canvas import Canvas
 
+from backend.guidance import explanations
+
 
 def describe(data, english):
     def tr(es, en):
         return en if english else es
 
     return {
+        "rules": explanations(data, english),
         "risk": tr("Riesgo", "Risk"),
         "coverage": tr("Cobertura", "Coverage"),
         "auth": tr(
@@ -32,42 +35,73 @@ def pdf(data, english):
     doc = Canvas(out, pagesize=(595, 842))
     doc.setTitle("PhishGuard")
     labels = describe(data, english)
+    doc.setAuthor("PhishGuard")
     y = 0
 
-    def line(value, title=False):
+    def new_page():
         nonlocal y
-        for part in textwrap.wrap(str(value), width=62 if title else 82):
-            if y < 66:
-                if y:
-                    doc.showPage()
-                doc.setFillColorRGB(0.11, 0.14, 0.14)
-                doc.rect(0, 766, 595, 76, fill=1, stroke=0)
-                doc.setFillColorRGB(0.99, 0.98, 0.95)
-                doc.setFont("Helvetica-Bold", 19)
-                doc.drawString(40, 794, "PhishGuard")
-                doc.setFont("Helvetica", 11)
-                doc.drawRightString(
-                    552,
-                    795,
-                    ("Local report" if english else "Informe local")
-                    + "   /   "
-                    + str(doc.getPageNumber()),
-                )
-                y = 730
+        if y:
+            doc.showPage()
+        doc.setFillColorRGB(0.11, 0.14, 0.14)
+        doc.rect(0, 779, 595, 63, fill=1, stroke=0)
+        doc.setFillColorRGB(1, 0.99, 0.96)
+        doc.setFont("Helvetica-Bold", 19)
+        doc.drawString(40, 805, "PhishGuard")
+        doc.setFillColorRGB(0.98, 0.35, 0.23)
+        doc.circle(152, 818, 3.8, fill=1, stroke=0)
+        doc.setFillColorRGB(1, 0.99, 0.96)
+        doc.setFont("Helvetica", 11)
+        doc.drawRightString(552, 805, "Local report" if english else "Informe local")
+        doc.setStrokeColorRGB(0.80, 0.82, 0.80)
+        doc.line(40, 44, 552, 44)
+        doc.setFont("Helvetica", 9)
+        doc.setFillColorRGB(0.30, 0.33, 0.31)
+        doc.drawString(
+            40,
+            28,
+            "Private   /   Handle with care"
+            if english
+            else "Privado   /   Contiene datos sensibles",
+        )
+        doc.drawRightString(
+            552, 28, ("Page " if english else "Página ") + str(doc.getPageNumber())
+        )
+        y = 750
+
+    def line(value, title=False, *, prose=False, keep=0):
+        nonlocal y
+        font, size, step = (
+            ("Helvetica-Bold", 13, 18)
+            if title
+            else ("Helvetica", 10.5, 14)
+            if prose
+            else ("Courier", 9.6, 13)
+        )
+        value = (
+            str(value)
+            .replace("→", "->")
+            .encode("cp1252", "backslashreplace")
+            .decode("cp1252")
+        )
+        width = 64 if title else 99 if prose else 87
+        lines = textwrap.wrap(value, width)
+        while any(doc.stringWidth(text, font, size) > 510 for text in lines):
+            width -= 2
+            lines = textwrap.wrap(value, width)
+        if y < 62 + keep + (8 if title else 0):
+            new_page()
+        if title:
+            y -= 7
+        for part in lines:
+            if y < 62:
+                new_page()
             if title:
-                y -= 9
-            doc.setFillColorRGB(0.67, 0.15, 0.07) if title else doc.setFillColorRGB(
-                0.06, 0.12, 0.19
-            )
-            doc.setFont("Helvetica-Bold" if title else "Courier", 13 if title else 10)
-            doc.drawString(
-                40,
-                y,
-                part.replace("→", "->")
-                .encode("cp1252", "backslashreplace")
-                .decode("cp1252"),
-            )
-            y -= 21 if title else 15
+                doc.setFillColorRGB(0.65, 0.15, 0.07)
+            else:
+                doc.setFillColorRGB(0.10, 0.14, 0.14)
+            doc.setFont(font, size)
+            doc.drawString(40, y, part)
+            y -= step
 
     def localized(code):
         if code == "forwarded":
@@ -95,7 +129,7 @@ def pdf(data, english):
             "opaque": "contenido omitido",
         }.get(code, code)
 
-    line(data["subject"], True)
+    line(data["subject"], True, keep=54)
     line(
         labels["risk"]
         + "   "
@@ -111,7 +145,7 @@ def pdf(data, english):
         + "   "
         + ", ".join(map(localized, data["coverage"]))
     )
-    line(labels["recommendation"])
+    line(labels["recommendation"], prose=True)
     line("ID   " + data.get("id", ""))
     if "created" in data:
         line(datetime.fromtimestamp(data["created"], UTC).isoformat())
@@ -122,17 +156,31 @@ def pdf(data, english):
         + "   /   "
         + data.get("ruleset", "v1")
     )
-    line(labels["evidence"], True)
-    for f in data["findings"]:
-        line("+" + str(f["points"]) + "   " + f["rule_id"] + "   /   " + f["source"])
+    line(labels["evidence"], True, keep=46)
+    if not data["findings"]:
+        line(
+            "No scoring rules fired." if english else "Ninguna regla ha sumado puntos.",
+            prose=True,
+        )
+    for f in sorted(data["findings"], key=lambda item: -item["points"]):
+        line(
+            "+" + str(f["points"]) + "   " + f["rule_id"] + "   /   " + f["source"],
+            keep=44,
+        )
+        reason = labels["rules"].get(f["rule_id"])
+        if reason:
+            line(reason, prose=True)
         for value in f["evidence"]:
             line(value)
-    line(labels["auth"], True)
+        y -= 5
+    line(labels["auth"], True, keep=16)
     line(", ".join(data["authentication"]) or "-")
-    line(labels["indicators"], True)
+    line(labels["indicators"], True, keep=16)
     for i in data["indicators"]:
         line(i["source"] + "   " + i["value"])
-    line(labels["attachments"] + " / QR", True)
+    line(labels["attachments"] + " / QR", True, keep=30)
+    if not data["attachments"] and not data["qr"]:
+        line("-")
     for a in data["attachments"]:
         line(a["declared"] + " -> " + a["observed"] + "   " + str(a["size"]) + " B")
         line(a["sha256"])

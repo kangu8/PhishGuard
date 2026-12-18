@@ -85,6 +85,7 @@ def test_preview_is_owner_only_temporary_and_never_exported(local, monkeypatch, 
     assert jobs.finish({"id": key}, result, view)
     path = "analyses/" + key
     assert c.get(path).json()["preview"]["plain"] == marker
+    assert 0 < c.get(path).json()["preview_ttl"] <= preview.TTL
     assert other.get(path).status_code == 404
     assert marker not in c.get("analyses").text
     assert (
@@ -102,6 +103,7 @@ def test_preview_is_owner_only_temporary_and_never_exported(local, monkeypatch, 
         monkeypatch.setattr(preview, "monotonic", lambda: future)
         detail = c.get(path).json()
         assert detail["preview"] is None and detail["score"] == 0
+        assert detail["preview_ttl"] == 0
     else:
         assert c.delete(path).is_success
     assert preview.read(key) is None

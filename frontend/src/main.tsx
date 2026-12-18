@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -20,6 +21,7 @@ import { route, delayFor } from "./navigation";
 import { api, go, messages, problem } from "./client";
 import { en, t, labels, preference, type Job } from "./mail";
 import { MailArt } from "./MailArt";
+import { DeleteAnalysis } from "./DeleteAnalysis";
 import { Details, HistoryList } from "./Results";
 import "./style.css";
 
@@ -89,16 +91,50 @@ function App() {
   const history = page === "2";
   const [filters, filter] = useState<Record<string, string>>({});
   const [num, paginate] = useState(1);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
+    function preventNavigation(e: DragEvent) {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    }
     function change() {
       show(route(location.hash));
       setJob(undefined);
       fail("");
+      hover(false);
+      document.getElementById("content")?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
+    window.addEventListener("dragover", preventNavigation);
+    window.addEventListener("drop", preventNavigation);
     window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    return () => {
+      window.removeEventListener("dragover", preventNavigation);
+      window.removeEventListener("drop", preventNavigation);
+      window.removeEventListener("hashchange", change);
+    };
   }, []);
+  useEffect(() => {
+    if (!job?.preview || job.preview_ttl == null) return;
+    const expires = Date.now() + job.preview_ttl * 1000;
+    function clear() {
+      setJob((current) =>
+        current?.id === job?.id && current
+          ? { ...current, preview: null }
+          : current,
+      );
+    }
+    function check() {
+      if (Date.now() >= expires) clear();
+    }
+    const timeout = window.setTimeout(clear, job.preview_ttl * 1000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [job]);
   useEffect(() => {
     if (!detail) return;
     const stop = new AbortController();
@@ -106,7 +142,7 @@ function App() {
     async function poll(delay: number) {
       try {
         const r = await api<Job>(
-          "analyses/" + page,
+          "analyses/" + page + "?lang=" + t("es", "en"),
           "GET",
           undefined,
           stop.signal,
@@ -130,7 +166,7 @@ function App() {
       stop.abort();
       clearTimeout(timer);
     };
-  }, [page, detail]);
+  }, [page, detail, attempt]);
   async function scan(input: File | string) {
     if (busy || !input) return;
     wait(true);
@@ -165,6 +201,12 @@ function App() {
   }
   return (
     <div className={dark ? "app night" : "app"}>
+      <button
+        className="skip"
+        onClick={() => document.getElementById("content")?.focus()}
+      >
+        {t("Saltar al contenido", "Skip to content")}
+      </button>
       <header>
         <div className="wrap mast">
           <Brand />
@@ -194,6 +236,7 @@ function App() {
             </button>
             <button
               aria-label={t("Tema", "Theme")}
+              aria-pressed={dark}
               onClick={() => {
                 preference("theme", dark ? "light" : "dark");
                 theme(!dark);
@@ -204,13 +247,27 @@ function App() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" tabIndex={-1} id="content">
         {error && (
           <div className="notice" role="alert">
             {error}
-            <button aria-label={t("Cerrar", "Close")} onClick={() => fail("")}>
-              <X />
-            </button>
+            {detail ? (
+              <button
+                onClick={() => {
+                  fail("");
+                  retry(attempt + 1);
+                }}
+              >
+                {t("Reintentar", "Retry")}
+              </button>
+            ) : (
+              <button
+                aria-label={t("Cerrar", "Close")}
+                onClick={() => fail("")}
+              >
+                <X />
+              </button>
+            )}
           </div>
         )}
         {history ? (
@@ -222,7 +279,7 @@ function App() {
           />
         ) : detail ? (
           job?.score != null ? (
-            <Details job={job} key={job.id} fail={fail} />
+            <Details job={job} key={job.id} />
           ) : (
             <section className="pending" aria-live="polite">
               {!error && (
@@ -232,7 +289,25 @@ function App() {
                       ? t("No se pudo leer el correo", "Unable to read email")
                       : labels[job?.status || "queued"] + "…"}
                   </h1>
-                  {job?.error ? <p>{labels[job.error]}</p> : <progress />}
+                  {job?.status === "failed" ? (
+                    <>
+                      <p>
+                        {labels[job.error] ||
+                          t("Análisis interrumpido", "Analysis interrupted")}
+                      </p>
+                      <p className="fine">
+                        {t(
+                          "Guarda el correo original como archivo EML o MSG y vuelve a intentarlo.",
+                          "Save the original email as EML or MSG and try again.",
+                        )}
+                      </p>
+                      <DeleteAnalysis id={job.id} />
+                    </>
+                  ) : (
+                    <progress
+                      aria-label={t("Analizando correo", "Scanning message")}
+                    />
+                  )}
                 </>
               )}
               <a href="#0">{t("Volver al análisis", "Back to upload")}</a>
@@ -253,6 +328,15 @@ function App() {
               onDrop={(e) => {
                 e.preventDefault();
                 hover(false);
+                if (e.dataTransfer.files.length > 1) {
+                  fail(
+                    t(
+                      "Suelta un solo correo cada vez.",
+                      "Drop one message at a time.",
+                    ),
+                  );
+                  return;
+                }
                 scan(e.dataTransfer.files[0]);
               }}
             >
@@ -333,7 +417,7 @@ function App() {
       </main>
       <footer className="wrap">
         <span>
-          PhishGuard <span className="mono">/ v2</span>
+          PhishGuard <span className="mono">/ {version}</span>
         </span>
         {!history && (
           <a href="#2">

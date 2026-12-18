@@ -26,6 +26,8 @@ export type MailPreview = {
 
 export type Job = {
   preview?: MailPreview | null;
+  preview_ttl?: number;
+  explanations?: Record<string, string>;
   id: string;
   size: number;
   engine: string;

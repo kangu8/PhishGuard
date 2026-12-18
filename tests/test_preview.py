@@ -49,7 +49,9 @@ def test_preview_is_inert_and_scoring_is_unchanged():
 
 
 def test_preview_for_plain_eml_and_all_demos():
-    for path in sorted(Path("tests/fixtures/synthetic").glob("*.eml")):
+    root = Path("tests/fixtures/synthetic")
+    for case in json.loads((root / "expected.json").read_text("utf8"))["cases"]:
+        path = root / case["file"]
         result = analyze(path.read_bytes(), "eml", include_preview=True)
         view = result["preview"]
         assert view["plain"] or view["parts"]

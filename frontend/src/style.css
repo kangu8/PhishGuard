@@ -1223,3 +1223,122 @@ progress {
     font-size: 13px;
   }
 }
+
+.skip {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 4;
+  padding: 12px 18px;
+  background: var(--sheet);
+}
+.skip:focus {
+  top: 10px;
+}
+#content:focus {
+  outline: none;
+}
+.partial-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--warn);
+  font-size: 14px;
+  margin-top: 8px;
+}
+.partial-note svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.reason {
+  max-width: 70ch;
+  font-size: 15px;
+  line-height: 1.55;
+  margin-top: 10px;
+}
+.copy-note {
+  color: var(--warn);
+  font-size: 13px;
+  font-family: inherit;
+}
+.filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -8px 0 16px;
+  color: var(--muted);
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.filter-status button {
+  color: var(--ink);
+}
+.pending .remove {
+  margin: 0;
+}
+dialog {
+  width: min(430px, 91vw);
+  border: 1px solid var(--line);
+  padding: 28px;
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+  text-align: left;
+  font-size: 16px;
+  box-shadow: 0 12px 45px #10141430;
+}
+dialog::backdrop {
+  background: #12181988;
+}
+dialog h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+dialog p {
+  margin-top: 14px;
+  color: var(--muted);
+}
+dialog p[role="alert"] {
+  color: var(--danger);
+}
+dialog > div {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+dialog .primary.confirm-delete {
+  padding: 10px 18px;
+  font-size: 14px;
+  background: #b52f1c;
+  color: white;
+}
+dialog .primary.confirm-delete:hover {
+  background: #951f12;
+}
+@media (max-width: 680px) {
+  .reason {
+    font-size: 14px;
+  }
+  .partial-note {
+    font-size: 13px;
+  }
+  .notice {
+    flex-wrap: wrap;
+  }
+  dialog {
+    padding: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -12,10 +12,12 @@ import {
   Mail,
   Plus,
   Search,
-  Trash2,
+  AlertTriangle,
+  FilterX,
 } from "lucide-react";
-import { api, go, problem } from "./client";
+import { api, problem } from "./client";
 import { type Job, labels, base, t } from "./mail";
+import { DeleteAnalysis } from "./DeleteAnalysis";
 import { ReadingPane } from "./ReadingPane";
 
 const date = (v: number) =>
@@ -38,11 +40,28 @@ export function HistoryList({
   page: number;
   paginate: (n: number) => void;
 }) {
+  const invalidRange = !!(
+    filters.start &&
+    filters.end &&
+    filters.start > filters.end
+  );
+  const [refresh, retry] = useState(0);
   const [rows, list] = useState<Job[]>(),
     [more, next] = useState(false),
     [error, fail] = useState("");
   useEffect(() => {
+    if (
+      error ||
+      invalidRange ||
+      !rows?.some((row) => row.status === "queued" || row.status === "running")
+    )
+      return;
+    const timer = window.setTimeout(() => retry((value) => value + 1), 2500);
+    return () => window.clearTimeout(timer);
+  }, [rows, error, invalidRange]);
+  useEffect(() => {
     const request = new AbortController();
+    if (invalidRange) return;
     const params = new URLSearchParams({ ...filters, page: String(page) });
     for (const name of ["start", "end"])
       if (filters[name])
@@ -63,6 +82,11 @@ export function HistoryList({
           request.signal,
         )
           .then((data) => {
+            if (request.signal.aborted) return;
+            if (!data.items.length && page > 1) {
+              paginate(page - 1);
+              return;
+            }
             list(data.items);
             next(data.more);
             fail("");
@@ -76,7 +100,7 @@ export function HistoryList({
       clearTimeout(timer);
       request.abort();
     };
-  }, [filters, page]);
+  }, [filters, page, refresh, invalidRange, paginate]);
   function update(key: string, value: string) {
     const query = { ...filters };
     if (value) query[key] = value;
@@ -131,7 +155,19 @@ export function HistoryList({
             ))}
           </select>
         ))}
-        <details>
+        <details
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              e.currentTarget.open = false;
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector("summary")?.focus();
+            }
+          }}
+        >
           <summary>{t("Fechas", "Dates")}</summary>
           <div>
             {["start", "end"].map((k, i) => (
@@ -147,8 +183,41 @@ export function HistoryList({
           </div>
         </details>
       </div>
-      {error ? (
-        <p role="alert">{error}</p>
+      {Object.keys(filters).length > 0 && (
+        <div className="filter-status">
+          <span>
+            {[
+              filters.start && t("Desde ", "From ") + filters.start,
+              filters.end && t("Hasta ", "Until ") + filters.end,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <button
+            onClick={() => {
+              filter({});
+              paginate(1);
+            }}
+          >
+            <FilterX />
+            {t("Quitar filtros", "Clear filters")}
+          </button>
+        </div>
+      )}
+      {invalidRange ? (
+        <p role="alert">
+          {t(
+            "La fecha inicial debe ser anterior o igual a la final.",
+            "The start date must be on or before the end date.",
+          )}
+        </p>
+      ) : error ? (
+        <div className="notice" role="alert">
+          {error}
+          <button onClick={() => retry(refresh + 1)}>
+            {t("Reintentar", "Retry")}
+          </button>
+        </div>
       ) : !rows ? (
         <progress />
       ) : !rows.length ? (
@@ -159,16 +228,7 @@ export function HistoryList({
               ? t("Sin coincidencias", "No matches")
               : t("Todavía no hay análisis", "No analyses yet")}
           </h2>
-          {Object.keys(filters).length ? (
-            <button
-              onClick={() => {
-                filter({});
-                paginate(1);
-              }}
-            >
-              {t("Quitar filtros", "Clear filters")}
-            </button>
-          ) : (
+          {!Object.keys(filters).length && (
             <a href="#0">
               {t("Elegir correo", "Choose email")} <ArrowRight />
             </a>
@@ -179,7 +239,14 @@ export function HistoryList({
           <a key={r.id} href={"#" + r.id} className="row">
             <Mail />
             <span>
-              <b>{r.subject || r.id.slice(0, 10)}</b>
+              <b>
+                {r.subject ||
+                  (r.status === "failed"
+                    ? t("Correo ilegible", "Unreadable email")
+                    : r.score == null
+                      ? labels[r.status]
+                      : t("Sin asunto", "No subject"))}
+              </b>
               <small>
                 {date(r.created)} · {r.format.toUpperCase()} ·{" "}
                 {labels[r.status]}
@@ -192,7 +259,7 @@ export function HistoryList({
           </a>
         ))
       )}
-      {(more || page > 1) && (
+      {!invalidRange && !error && (more || page > 1) && (
         <div className="pager">
           <button
             aria-label={t("Anterior", "Previous")}
@@ -217,22 +284,36 @@ export function HistoryList({
 
 function CopyValue({ value }: { value: string }) {
   const [copied, mark] = useState(false);
+  const [blocked, warn] = useState(false);
   return (
-    <button
-      className="copy"
-      aria-label={copied ? t("Copiado", "Copied") : t("Copiar", "Copy")}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          mark(true);
-          setTimeout(() => mark(false), 1800);
-        } catch {
-          mark(false);
-        }
-      }}
-    >
-      {copied ? <Check /> : <Copy />}
-    </button>
+    <>
+      {" "}
+      <button
+        className="copy"
+        aria-label={copied ? t("Copiado", "Copied") : t("Copiar", "Copy")}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            warn(false);
+            mark(true);
+            setTimeout(() => mark(false), 1800);
+          } catch {
+            mark(false);
+            warn(true);
+          }
+        }}
+      >
+        {copied ? <Check /> : <Copy />}
+      </button>
+      {blocked && (
+        <span className="copy-note" role="status">
+          {t(
+            "Selecciona el texto y cópialo manualmente.",
+            "Select the text and copy it manually.",
+          )}
+        </span>
+      )}
+    </>
   );
 }
 function Optional({ job }: { job: Job }) {
@@ -296,13 +377,7 @@ function Optional({ job }: { job: Job }) {
     </section>
   );
 }
-export function Details({
-  job,
-  fail,
-}: {
-  job: Job;
-  fail: (s: string) => void;
-}) {
+export function Details({ job }: { job: Job }) {
   const [tab, pick] = useState(0);
   const domains = Array.from(
     new Map(job.indicators.map((i) => [i.source + "-" + i.value, i])).values(),
@@ -375,6 +450,15 @@ export function Details({
             </>
           )}
           <p>{instructions}</p>
+          {job.status === "partial" && (
+            <div className="partial-note">
+              <AlertTriangle aria-hidden="true" />
+              <span>
+                <b>{t("Cobertura parcial", "Partial coverage")}</b> ·{" "}
+                {job.coverage.map((x) => labels[x] || x).join(" · ")}
+              </span>
+            </div>
+          )}
           {job.preview === null && (
             <p className="preview-expired">
               {t(
@@ -418,6 +502,9 @@ export function Details({
                     <small>
                       {labels[f.source] || f.source} &nbsp; / &nbsp; {f.rule_id}
                     </small>
+                    {job.explanations?.[f.rule_id] && (
+                      <p className="reason">{job.explanations[f.rule_id]}</p>
+                    )}
                     {Array.from(new Set(f.evidence)).map((e) => (
                       <code key={e}>{e}</code>
                     ))}
@@ -516,11 +603,6 @@ export function Details({
               </div>
             ))}
           </dl>
-          {job.coverage.length > 0 && (
-            <p className="limit">
-              {job.coverage.map((x) => labels[x] || x).join(" · ")}
-            </p>
-          )}
           <details>
             <summary>{t("Datos técnicos", "Technical details")}</summary>
             <small>ID</small>
@@ -531,28 +613,7 @@ export function Details({
             <code>{job.sha256}</code>
           </details>
           <Optional job={job} />
-          <button
-            className="remove"
-            onClick={async () => {
-              if (
-                confirm(
-                  t(
-                    "¿Eliminar este análisis del historial?",
-                    "Delete this analysis from history?",
-                  ),
-                )
-              )
-                try {
-                  await api("analyses/" + job.id, "DELETE");
-                  go("2");
-                } catch (e) {
-                  fail(problem(e));
-                }
-            }}
-          >
-            <Trash2 />
-            {t("Eliminar análisis", "Delete analysis")}
-          </button>
+          <DeleteAnalysis id={job.id} />
         </aside>
       </div>
     </>

@@ -18,6 +18,7 @@ FROM runtime AS worker
 COPY processor/ processor/
 CMD ["python","-m","processor.worker"]
 FROM runtime AS api
+COPY pyproject.toml ./
 COPY backend/ backend/
 COPY tests/fixtures/synthetic/04-form.eml tests/fixtures/synthetic/05-filename.eml tests/fixtures/synthetic/06-calendar.eml tests/fixtures/synthetic/07-qr.eml tests/fixtures/synthetic/
 CMD ["python","-m","uvicorn","backend.main:app","--host","0.0.0.0","--no-access-log"]
@@ -25,7 +26,8 @@ FROM node:24-alpine AS build
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY frontend/index.html frontend/open-local.js frontend/tsconfig.json frontend/vite.config.mjs ./
+COPY frontend/src/ ./src/
 RUN npm run build
 FROM nginxinc/nginx-unprivileged:alpine AS web
 USER root

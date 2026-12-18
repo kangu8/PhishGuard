@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-test("synthetic workflow", async ({ page }) => {
+test("synthetic workflow", async ({ page }, testInfo) => {
   const origin = "http://127.0.0.1:8080";
   const problems = [];
   page.on("console", (m) => {
@@ -35,12 +35,18 @@ test("synthetic workflow", async ({ page }) => {
       name,
     ).toBeTruthy();
     await page.screenshot({
-      path: "../docs/assets/" + name + ".png",
+      path: process.env.PG_CONTAINER
+        ? "/work/docs/assets/" + name + ".png"
+        : testInfo.outputPath(name + ".png"),
       fullPage: true,
       animations: "disabled",
     });
   };
-  await page.goto(origin);
+  const served = await page.goto(origin);
+  const policy = served.headers()["content-security-policy"];
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).not.toContain("unsafe-inline");
+  expect(served.headers()["x-dns-prefetch-control"]).toBe("off");
 
   await expect(page.locator("input[type=password]")).toHaveCount(0);
   await expect(
@@ -111,7 +117,13 @@ test("synthetic workflow", async ({ page }) => {
       await expect(mail.locator(".mail-file")).toContainText(
         "Revisión anual.pdf.exe",
       );
-    if (n === 0) await expect(mail.locator(".mail-link")).toHaveCount(2);
+    if (n === 0) {
+      await expect(mail.locator(".mail-link")).toHaveCount(2);
+      await expect(page.locator(".partial-note")).toContainText(
+        "Cobertura parcial",
+      );
+      await shot("partial");
+    }
     if (n === 50) {
       await expect(mail.locator(".mail-image")).toContainText(
         "Imagen bloqueada",
@@ -124,6 +136,7 @@ test("synthetic workflow", async ({ page }) => {
   }
   await page.reload();
   await expect(page.locator("article")).toHaveCount(3);
+  await expect(page.locator(".reason").first()).toContainText("contraseña");
   await checkReader();
   await expect(mail.locator(".mail-file")).toContainText("muestra.html");
   await expect(mail.locator(".mail-body strong")).toHaveText(
@@ -151,6 +164,9 @@ test("synthetic workflow", async ({ page }) => {
     const bytes = require("fs").readFileSync(await file.path());
     if (f === "JSON") {
       expect(JSON.parse(bytes).score).toBe(95);
+      expect(JSON.parse(bytes).labels.rules.PASSWORD_FIELD).toContain(
+        "contraseña",
+      );
       expect(JSON.parse(bytes)).not.toHaveProperty("preview");
       expect(bytes.toString()).not.toContain("Hola, equipo.");
       if (process.env.PG_CONTAINER)
@@ -169,15 +185,27 @@ test("synthetic workflow", async ({ page }) => {
   await expect(page.locator(".row")).toHaveCount(1);
   await page.getByRole("searchbox").fill("");
   await expect(page.locator(".row")).toHaveCount(7);
+  await page.getByLabel("Riesgo", { exact: true }).selectOption("critical");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await button("Quitar filtros");
+  await expect(page.locator(".row")).toHaveCount(7);
   await button("Tema");
   await button("EN");
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".row")).toHaveCount(7);
   await shot("mobile-history");
+  await page.getByText("Dates", { exact: true }).click();
+  await page.getByLabel("From", { exact: true }).fill("2026-02-01");
+  await page.getByLabel("Until", { exact: true }).fill("2026-01-01");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button("Clear filters");
+  await expect(page.locator(".row")).toHaveCount(7);
   await page.locator(".row").first().click();
   await expect(page.locator("article")).toHaveCount(3);
   await checkReader();
+  await expect(page.locator(".reason").first()).toContainText("password");
   await shot("mobile");
   for (const value of await page.locator(".rule strong").all()) {
     expect(
@@ -191,6 +219,7 @@ test("synthetic workflow", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 450 });
   await shot("compact");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await shot("detail-en");
   await page.evaluate(() => (document.documentElement.style.zoom = "200%"));
   await shot("zoom");
   expect(
@@ -211,10 +240,16 @@ test("synthetic workflow", async ({ page }) => {
   }
   await page.evaluate(() => (document.documentElement.style.zoom = "100%"));
 
-  page.on("dialog", (d) => d.accept());
   await button("Delete analysis");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(mail).toBeVisible();
+  await button("Delete analysis");
+  await button("Delete");
   await expect(page.locator(".row")).toHaveCount(6);
   await page.getByRole("link", { name: "New analysis" }).click();
+  await shot("upload-en");
   await page.locator("input[type=file]").setInputFiles({
     name: "protected-view.eml",
     mimeType: "message/rfc822",
@@ -238,6 +273,51 @@ test("synthetic workflow", async ({ page }) => {
   await expect(mail.locator(".mail-image")).toContainText("Image blocked");
   await expect(mail.locator(".mail-link")).toHaveText("Calendar");
   await button("Delete analysis");
+  await button("Delete");
+  await expect(page.locator(".row")).toHaveCount(6);
+  await page.getByRole("link", { name: "New analysis" }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "broken.eml",
+    mimeType: "message/rfc822",
+    buffer: Buffer.from("Synthetic invalid mail"),
+  });
+  await expect(
+    page.getByRole("heading", { name: "Unable to read email" }),
+  ).toBeVisible({ timeout: 35000 });
+  await expect(page.locator(".score")).toHaveCount(0);
+  await button("Delete analysis");
+  await button("Delete");
   await expect(page.locator(".row")).toHaveCount(6);
   expect(problems).toEqual([]);
+});
+
+test("recover a disconnected scan and expire the reading pane", async ({
+  page,
+}) => {
+  const origin = "http://127.0.0.1:8080";
+  let disconnected = true;
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (!/^\/api\/v1\/analyses\/[a-f0-9]{48}$/.test(url.pathname))
+      return route.continue();
+    if (disconnected) {
+      disconnected = false;
+      return route.abort("connectionfailed");
+    }
+    const response = await route.fetch();
+    const data = await response.json();
+    if (data.preview) data.preview_ttl = 2;
+    return route.fulfill({ response, json: data });
+  });
+  await page.goto(origin);
+  await page.getByRole("button", { name: /Acta del comité/ }).click();
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.locator(".mail-body")).toBeVisible({ timeout: 35000 });
+  await expect(page.locator(".preview-expired")).toBeVisible({ timeout: 7000 });
+  await expect(page.locator(".mail-body")).toHaveCount(0);
+  await expect(page.locator(".score strong")).toHaveText("95/100");
+  await page.getByRole("button", { name: "Eliminar análisis" }).click();
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(page.locator(".placeholder")).toBeVisible();
 });

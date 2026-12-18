@@ -33,3 +33,24 @@ def test_a05():
         "critical",
         "critical",
     ]
+
+
+def test_findings_carry_bilingual_explanations():
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    from backend.report import describe, pdf
+    from scoring import WEIGHTS
+
+    data = analyze((root / "04-form.eml").read_bytes(), "eml")
+    for en, phrase in [(False, "contraseña"), (True, "password")]:
+        labels = describe(data, en)
+        assert set(labels["rules"]) == {f["rule_id"] for f in data["findings"]}
+        assert phrase in labels["rules"]["PASSWORD_FIELD"].lower()
+        body = "".join(
+            p.extract_text() for p in PdfReader(BytesIO(pdf(data, en))).pages
+        )
+        assert phrase in body.lower()
+        for code in WEIGHTS:
+            assert describe({"findings": [{"rule_id": code}]}, en)["rules"][code]

@@ -1,0 +1,18 @@
+#startup {
+  max-width: 32rem;
+  margin: 12vh auto;
+  padding: 1.5rem;
+  font:
+    1rem/1.6 system-ui,
+    sans-serif;
+  color: #1d2426;
+}
+#startup a {
+  color: #ad301d;
+  font-weight: 600;
+}
+#startup code {
+  display: block;
+  padding: 1rem;
+  background: #f7f6f1;
+}

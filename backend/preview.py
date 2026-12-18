@@ -59,8 +59,14 @@ def forget(key):
         _copies.pop(key, None)
 
 
-def read(key):
+def read_with_ttl(key):
     with lock:
         expire()
         entry = _copies.get(key)
-        return entry[1] if entry else None
+        if entry is None:
+            return None, 0
+        return entry[1], max(0, int(entry[0] - monotonic()))
+
+
+def read(key):
+    return read_with_ttl(key)[0]

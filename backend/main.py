@@ -1,6 +1,7 @@
 import hashlib
 import json
 import threading
+import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -23,6 +24,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend import preview as reading
 from backend.db import engine, exchange, execute, migrate, now, text, token
+from backend.guidance import explanations
 from backend.jobs import clear, loop
 from backend.local_services import configure
 from backend.providers import dispatch, names, preview, registry
@@ -397,11 +399,12 @@ def stats(start: int = 0, u=current_user):
 
 
 @api.get("/analyses/{id}")
-def detail(id: str, u=current_user):
+def detail(id: str, lang: Literal["es", "en"] = "es", u=current_user):
     data = get(id, u)
     owner = data.pop("owner")
     if owner == u["name"] and data["score"] is not None:
-        data["preview"] = reading.read(id)
+        data["preview"], data["preview_ttl"] = reading.read_with_ttl(id)
+    data["explanations"] = explanations(data, lang == "en")
     return data
 
 
@@ -500,6 +503,10 @@ def workspace(req: Request, response: Response):
 
 def build_app(*, direct=True):
     service = FastAPI(
+        title="PhishGuard",
+        version=tomllib.loads(
+            (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text("utf8")
+        )["project"]["version"],
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
