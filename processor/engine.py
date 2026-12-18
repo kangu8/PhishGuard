@@ -15,6 +15,7 @@ import zxingcpp
 from bs4 import BeautifulSoup
 from PIL import Image
 
+from processor.preview import reading_copy
 from processor.signals import attachment_signals, inspect_target, pressure
 from scoring import ENGINE, VERSION, WEIGHTS, level
 
@@ -98,7 +99,7 @@ def msg(raw):
         return m
 
 
-def analyze(raw, fmt):
+def analyze(raw, fmt, *, include_preview=False):
     if not raw or len(raw) > 10485760:
         raise ValueError
     m = msg(raw) if fmt == "msg" else BytesParser(policy=policy.default).parsebytes(raw)
@@ -351,7 +352,15 @@ def analyze(raw, fmt):
         except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
             gaps.add("image")
     score = min(100, sum(i["points"] for i in hits.values()))
+    preview = {}
+    if include_preview:
+        try:
+            preview["preview"] = reading_copy(m)
+        except (ValueError, TypeError, LookupError, AttributeError, RecursionError):
+            # A malformed optional reading copy must not replace the verdict.
+            pass
     return {
+        **preview,
         "ruleset": VERSION,
         "engine": ENGINE,
         "subject": safe(m["Subject"] or ""),

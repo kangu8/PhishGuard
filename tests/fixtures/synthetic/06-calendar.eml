@@ -19,16 +19,20 @@ Content-Type: multipart/alternative; boundary="06-calendar-1"
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
-Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+La sala de lectura est=C3=A1 reservada.
+Mi=C3=A9rcoles, 18 de febrero =C2=B7 16:00 a 17:00
+Biblioteca =C2=B7 Ejercicio de laboratorio
 
 --06-calendar-1
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: base64
 MIME-Version: 1.0
 
-PHA+UHJ1ZWJhIGRlIGFnZW5kYSB5IGdlc3RvciBleHRlcm5vLjwvcD48YSBocmVmPSJodHRwczov
-L2V2ZW50b3MuZXhhbXBsZS9jYWxlbmRhciI+Q2FsZW5kYXJpbzwvYT4gPGEgaHJlZj0iaHR0cHM6
-Ly93d3cuZXF1aXBvLmV4YW1wbGUiPmVxdWlwby5leGFtcGxlPC9hPg0K
+PHA+TGEgc2FsYSBkZSBsZWN0dXJhIGVzdMOhIHJlc2VydmFkYS48L3A+PHA+PHN0cm9uZz5NacOp
+cmNvbGVzLCAxOCBkZSBmZWJyZXJvPC9zdHJvbmc+IMK3IDE2OjAwIGEgMTc6MDA8L3A+PHA+PGEg
+aHJlZj0iaHR0cHM6Ly9ldmVudG9zLmV4YW1wbGUvY2FsZW5kYXIiPkNhbGVuZGFyaW88L2E+IMK3
+IDxhIGhyZWY9Imh0dHBzOi8vd3d3LmVxdWlwby5leGFtcGxlIj5lcXVpcG8uZXhhbXBsZTwvYT48
+L3A+Cg==
 
 --06-calendar-1--
 

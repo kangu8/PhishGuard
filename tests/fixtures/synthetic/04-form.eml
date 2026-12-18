@@ -20,14 +20,22 @@ Content-Type: multipart/alternative; boundary="04-form-1"
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
-Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+Hola, equipo.
+
+En la sesi=C3=B3n del martes revisamos el dise=C3=B1o de la biblioteca y el=
+ calendario de talleres.
+
+Secretar=C3=ADa del comit=C3=A9 =C2=B7 Ejercicio de laboratorio
 
 --04-form-1
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: base64
 MIME-Version: 1.0
 
-PHA+TGFib3JhdG9yaW8gZGUgZm9ybXVsYXJpb3MuIERvY3VtZW50byBkZSBwcnVlYmEuPC9wPg0K
+PHA+SG9sYSwgZXF1aXBvLjwvcD48cD5FbiBsYSBzZXNpw7NuIGRlbCBtYXJ0ZXMgcmV2aXNhbW9z
+IDxzdHJvbmc+ZWwgZGlzZcOxbyBkZSBsYSBiaWJsaW90ZWNhPC9zdHJvbmc+IHkgZWwgY2FsZW5k
+YXJpbyBkZSB0YWxsZXJlcy48L3A+PHA+U2VjcmV0YXLDrWEgZGVsIGNvbWl0w6kgwrcgRWplcmNp
+Y2lvIGRlIGxhYm9yYXRvcmlvPC9wPgo=
 
 --04-form-1--
 

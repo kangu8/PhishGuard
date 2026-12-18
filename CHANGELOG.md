@@ -2,6 +2,8 @@
 
 ## Sin publicar / Unreleased
 
+- Vista de correo temporal en archivos y ejemplos, con cabeceras desplegables, texto plano y formato simplificado.
+- Temporary reading pane for uploads and examples with expandable headers, plain text and limited formatting.
 - Acceso directo al análisis en local, historial separado por navegador y cuatro ejemplos integrados. Los resultados de cuentas anteriores siguen separados.
 - Interfaz de carga y resultados renovada. Reglas v2 para cabeceras, enlaces, HTML y nombres de adjuntos. Análisis contextual del correo reenviado como adjunto.
 - Direct local scans, browser-specific history and four built-in examples. Earlier account results remain separate.

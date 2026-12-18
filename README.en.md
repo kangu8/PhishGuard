@@ -16,7 +16,9 @@ docker compose up -d --build --wait
 
 Open [local PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop a message or click **Choose email** to scan a file up to 10 MiB. You can also click one of four examples. Scanning starts immediately without registration, a setup code or a password.
 
-**Privacy.** Originals are removed when processing ends. History retains sensitive metadata including shortened subjects and domains. Default retention is 30 days. A local cookie lets the same browser profile retrieve results. Anyone using that profile can see them. Clearing the cookie removes access. Previous account history stays separate. Protect stored data and exported reports. Integrations are disabled by default.
+**Reading a message.** Upload an EML or choose a built-in example to see its subject, sender, date, recipients and body. Expand the recipient line to inspect the reply address. When the message provides both versions, switch between simplified formatting and plain text. Links, images and attachments are disabled.
+
+**Privacy.** Originals are removed when processing ends. The body preview is served from memory for up to 15 minutes. Persistent history and exports omit it. History retains sensitive metadata including shortened subjects and domains. Default retention is 30 days. A local cookie lets the same browser profile retrieve results. Anyone using that profile can see them. Clearing the cookie removes access. Previous account history stays separate. Protect stored data and exported reports. Integrations are disabled by default.
 
 ## 90-second demo
 

@@ -16,7 +16,9 @@ docker compose up -d --build --wait
 
 Abre [PhishGuard local](http://127.0.0.1:8080/). Arrastra un correo o pulsa **Elegir correo** para analizar un archivo de hasta 10 MiB. También puedes pulsar cualquiera de los cuatro ejemplos. El análisis empieza directamente, sin alta, código ni contraseña.
 
-**Privacidad.** El original se elimina al terminar. El historial conserva metadatos sensibles, entre ellos el asunto abreviado y los dominios. La retención inicial es de 30 días. Una cookie local permite recuperar los resultados en el mismo perfil del navegador. Cualquiera que use ese perfil puede verlos. Al borrar la cookie pierdes el acceso. El historial de cuentas anteriores permanece separado. Protege el volumen y los informes descargados. Las integraciones están desactivadas de fábrica.
+**Lectura del correo.** Al subir un EML o elegir un ejemplo, verás el asunto, el remitente, la fecha, los destinatarios y el cuerpo. Pulsa la flecha junto a «para» para comprobar la dirección de respuesta. Si hay dos versiones del mensaje, puedes alternar entre el formato simplificado y el texto plano. Los enlaces, imágenes y adjuntos están desactivados.
+
+**Privacidad.** El original se elimina al terminar. La vista del cuerpo solo se sirve desde memoria durante un máximo de 15 minutos. No se incluye en el historial persistente ni en las exportaciones. El historial conserva metadatos sensibles, entre ellos el asunto abreviado y los dominios. La retención inicial es de 30 días. Una cookie local permite recuperar los resultados en el mismo perfil del navegador. Cualquiera que use ese perfil puede verlos. Al borrar la cookie pierdes el acceso. El historial de cuentas anteriores permanece separado. Protege el volumen y los informes descargados. Las integraciones están desactivadas de fábrica.
 
 ## Demo en 90 segundos
 

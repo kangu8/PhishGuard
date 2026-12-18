@@ -39,11 +39,15 @@ if __name__ == "__main__":
         from processor.engine import analyze
 
         path = folder / sys.argv[1]
-        print(
-            json.dumps(
-                dict(id=path.stem, **analyze(path.read_bytes(), path.suffix[1:]))
-            )
+        result = dict(
+            id=path.stem,
+            **analyze(path.read_bytes(), path.suffix[1:], include_preview=True),
         )
+        payload = json.dumps(result)
+        if len(payload) > 511998:
+            result.pop("preview", None)
+            payload = json.dumps(result)
+        print(payload)
     else:
         while True:
             for path in folder.glob("*"):

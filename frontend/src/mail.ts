@@ -1,4 +1,31 @@
+export type MailPreview = {
+  subject: string;
+  sender: string;
+  address: string;
+  to: string;
+  cc: string;
+  reply: string;
+  sent: string;
+  parts: {
+    kind:
+      | "text"
+      | "bold"
+      | "italic"
+      | "quote"
+      | "pre"
+      | "link"
+      | "heading"
+      | "image"
+      | "break";
+    text: string;
+  }[];
+  plain: string;
+  files: string[];
+  truncated: boolean;
+};
+
 export type Job = {
+  preview?: MailPreview | null;
   id: string;
   size: number;
   engine: string;

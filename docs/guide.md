@@ -36,6 +36,16 @@ Keep the HttpOnly, SameSite Strict cookie from the first upload or example for s
 
 Estados / States · `queued → running → completed / partial / failed`. Un fallo deja nivel y puntos a null. Borrar cancela eliminando la fila. Failure leaves level and score null. Deletion cancels by removing the row.
 
+## Vista de lectura / Reading pane
+
+El procesador sin red selecciona las partes MIME del cuerpo y transforma su contenido en fragmentos de texto con formato limitado. El navegador los muestra mediante componentes propios. No se inserta HTML del mensaje. Se omiten recursos, estilos y controles activos. La cabecera muestra lo declarado por el correo, incluso cuando discrepa de los datos de autenticación.
+
+La respuesta de detalle del propietario admite un campo opcional `preview`. El proceso único de la API mantiene hasta 32 vistas en memoria y deja de servir cada una a los 15 minutos. El borrado, un reinicio o la expulsión por capacidad pueden retirarla antes. Una pestaña abierta puede seguir mostrando el texto recibido hasta salir o recargar. El historial conserva los resultados habituales. La vista se excluye de SQLite, los informes y las integraciones. Límite de 16 000 caracteres por versión y 400 fragmentos con formato. Si el mensaje es complejo, la vista puede acortarse u omitirse.
+
+The offline worker selects MIME body parts and converts content into limited text fragments rendered by local components. Message HTML, resources, styles and active controls never enter the page. Displayed headers are claims made by the message.
+
+Owner detail responses can include an optional `preview` field. The single API process holds up to 32 previews in memory. Each stops being served after 15 minutes or earlier on deletion, restart or eviction. A tab may continue to display received text until navigation or reload. History retains regular results. SQLite, reports and integrations exclude the preview. Limits are 16,000 characters per version and 400 formatted fragments. Complex mail may have a shortened or unavailable view.
+
 ## v2
 
 | ID | Puntos / Points | Señal / Signal |

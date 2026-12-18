@@ -13,4 +13,8 @@ Los ficheros llegan a Nginx y FastAPI antes de publicarse en el volumen temporal
 
 Files reach Nginx and FastAPI before publication under random names in temporary storage. Validated results go to SQLite. React renders text and ReportLab draws strings without active HTML. Logical deletion cannot remove backups, downloads or old WAL blocks. Private HTTP connectors require network isolation. Keep the port local.
 
+La vista de lectura puede mostrar datos personales. Solo el propietario recibe sus fragmentos de texto durante un máximo de 15 minutos desde el proceso de la API. Una pestaña abierta puede conservar la vista recibida. No compartas el perfil del navegador. La lectura no incluye imágenes, enlaces activos ni HTML del remitente.
+
+The preview may show personal data. Only the owner can retrieve its text fragments for up to 15 minutes from API memory. An open tab may keep displaying the received content. Keep the browser profile private. The reading pane excludes images, active links and sender HTML.
+
 [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [Pruebas / Tests](../../tests)

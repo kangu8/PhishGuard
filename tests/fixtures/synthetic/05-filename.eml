@@ -18,14 +18,21 @@ Content-Type: multipart/alternative; boundary="05-filename-1"
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
-Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+Hola, equipo.
+
+El resumen del trimestre re=C3=BAne las notas del archivo y las fichas del =
+inventario.
+
+Archivo municipal =C2=B7 Ejercicio de laboratorio
 
 --05-filename-1
 Content-Type: text/html; charset="utf-8"
-Content-Transfer-Encoding: 7bit
+Content-Transfer-Encoding: quoted-printable
 MIME-Version: 1.0
 
-<p>Prueba de nombres de archivo. Adjunto de texto inerte.</p>
+<p>Hola, equipo.</p><p>El <strong>resumen del trimestre</strong> re=C3=BAne=
+ las notas del archivo y las fichas del inventario.</p><p>Archivo municipal=
+ =C2=B7 Ejercicio de laboratorio</p>
 
 --05-filename-1--
 

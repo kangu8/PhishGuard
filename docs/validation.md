@@ -2,12 +2,12 @@
 
 | Prueba / Check | Evidencia / Evidence |
 | --- | --- |
-| Python 3.12 | `uv run python -m pytest -q` · 37 pruebas / tests |
+| Python 3.12 | `uv run python -m pytest -q` · 42 pruebas / tests |
 | Lint | `uv run ruff check backend processor tests scoring.py` |
 | Navegación / Navigation | `node --test frontend/unit.mjs` · Node 24 |
 | TypeScript + Vite | `npm --prefix frontend run build` |
 | Playwright | [Recorrido / Workflow](../frontend/demo.spec.cjs) · [Inicio / Startup](../frontend/startup.spec.cjs) |
-| 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [Enlace / Link](assets/overview.png) |
+| 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [Enlace / Link](assets/overview.png) · [Imagen bloqueada / Blocked image](assets/qr-reader.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
 | 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
 | 200% CSS | [Zoom](assets/zoom.png) · [PDF](assets/demo.pdf) |

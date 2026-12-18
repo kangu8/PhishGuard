@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend import preview
 from backend.db import exchange, execute, now
 from scoring import ENGINE, VERSION, WEIGHTS, level
 
@@ -65,11 +66,12 @@ class Result(BaseModel):
 
 
 def clear(key):
+    preview.forget(key)
     for suffix in ("raw", "eml", "msg", "json", "part"):
         (exchange / (key + "." + suffix)).unlink(missing_ok=True)
 
 
-def finish(job, value):
+def finish(job, value, reading=None):
     key = job["id"]
     state = (
         "failed"
@@ -79,12 +81,16 @@ def finish(job, value):
         else "completed"
     )
     clear(key)
-    return execute(
-        "update jobs set status=:state,result=:r where id=:key and status in ('running','queued')",
-        state=state,
-        key=key,
-        r=json.dumps(value),
-    )
+    with preview.lock:
+        updated = execute(
+            "update jobs set status=:state,result=:r where id=:key and status in ('running','queued')",
+            state=state,
+            key=key,
+            r=json.dumps(value),
+        )
+        if updated and reading and state != "failed":
+            preview.remember(key, reading)
+        return updated
 
 
 def tick():
@@ -113,23 +119,27 @@ def tick():
             ):
                 src.replace(dest)
         elif output.exists():
+            reading = None
             try:
                 if output.is_symlink() or output.stat().st_size > 512000:
                     raise ValueError
                 value = json.loads(output.read_bytes())
+                if isinstance(value, dict):
+                    reading = value.pop("preview", None)
                 if value not in ({"error": "invalid"}, {"error": "timeout"}):
                     value = Result.model_validate(value).model_dump()
                     if value["id"] != key:
                         raise ValueError
             except (ValueError, TypeError):
                 value = {"error": "invalid"}
-            finish(job, value)
+            finish(job, value, reading)
         elif not dest.exists():
             finish(job, {"error": "interrupted"})
         break
 
 
 def cleanup():
+    preview.expire()
     execute("delete from sessions where expires<=:t", t=now())
     execute("delete from setup where expires<=:t", t=now())
     cutoff = now() - execute("select days from settings")[0]["days"] * 86400

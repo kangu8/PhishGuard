@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { api, go, problem } from "./client";
 import { type Job, labels, base, t } from "./mail";
+import { ReadingPane } from "./ReadingPane";
 
 const date = (v: number) =>
   new Date(v * 1000).toLocaleString(document.documentElement.lang, {
@@ -356,7 +357,7 @@ export function Details({
           ))}
         </div>
       </div>
-      <section className="verdict">
+      <section className={job.preview ? "verdict with-mail" : "verdict"}>
         <div className={"score " + job.level}>
           <strong>
             {job.score}
@@ -365,12 +366,27 @@ export function Details({
           <b>{t("Riesgo " + labels[job.level], labels[job.level] + " risk")}</b>
         </div>
         <div className="summary">
-          <small>
-            {job.format.toUpperCase()} &nbsp; / &nbsp; {date(job.created)}
-          </small>
-          <h1>{job.subject || t("Sin asunto", "No subject")}</h1>
+          {!job.preview && (
+            <>
+              <small>
+                {job.format.toUpperCase()} &nbsp; / &nbsp; {date(job.created)}
+              </small>
+              <h1>{job.subject || t("Sin asunto", "No subject")}</h1>
+            </>
+          )}
           <p>{instructions}</p>
+          {job.preview === null && (
+            <p className="preview-expired">
+              {t(
+                "La vista temporal no está disponible. Vuelve a cargar el correo para leerlo.",
+                "The temporary preview is unavailable. Upload the email again to read it.",
+              )}
+            </p>
+          )}
         </div>
+        {job.preview && (
+          <ReadingPane message={job.preview} format={job.format} />
+        )}
       </section>
       <div className="report">
         <section className="evidence">

@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from backend import preview as reading
 from backend.db import engine, exchange, execute, migrate, now, text, token
 from backend.jobs import clear, loop
 from backend.local_services import configure
@@ -398,7 +399,9 @@ def stats(start: int = 0, u=current_user):
 @api.get("/analyses/{id}")
 def detail(id: str, u=current_user):
     data = get(id, u)
-    data.pop("owner")
+    owner = data.pop("owner")
+    if owner == u["name"] and data["score"] is not None:
+        data["preview"] = reading.read(id)
     return data
 
 

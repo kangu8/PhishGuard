@@ -59,6 +59,19 @@ test("synthetic workflow", async ({ page }) => {
   await button("Cerrar");
   const back = () =>
     page.getByText("Analizar otro correo", { exact: true }).click();
+  const mail = page.locator(".reading");
+  const checkReader = async () => {
+    await expect(mail).toBeVisible();
+    await expect(mail.locator(".mail-from")).toContainText("[.]example");
+    await expect(mail.locator("time")).toBeVisible();
+    await expect(mail.locator(".mail-body")).toContainText(/\S/);
+    await expect(mail.locator(".mail-body")).not.toContainText("�");
+    await expect(
+      mail.locator(
+        "a,img,iframe,script,style,input,object,form,svg:not(.lucide)",
+      ),
+    ).toHaveCount(0);
+  };
   for (const [name, n] of [
     ["01-control", 0],
     ["02-reply", 15],
@@ -70,7 +83,17 @@ test("synthetic workflow", async ({ page }) => {
     await expect(page.locator(".score strong")).toHaveText(n + "/100", {
       timeout: 35000,
     });
-    if (n === 50) await shot("overview");
+    await checkReader();
+    if (n === 0)
+      await expect(mail.locator(".mail-plain")).toContainText(
+        "Muestra sintética",
+      );
+    if (n === 50) {
+      await expect(mail.locator(".mail-link")).toContainText(
+        "laboratorio[.]example",
+      );
+      await shot("overview");
+    }
     await back();
   }
   for (const [index, n] of [
@@ -83,7 +106,17 @@ test("synthetic workflow", async ({ page }) => {
     await expect(page.locator(".score strong")).toHaveText(n + "/100", {
       timeout: 35000,
     });
+    await checkReader();
+    if (n === 55)
+      await expect(mail.locator(".mail-file")).toContainText(
+        "Revisión anual.pdf.exe",
+      );
+    if (n === 0) await expect(mail.locator(".mail-link")).toHaveCount(2);
     if (n === 50) {
+      await expect(mail.locator(".mail-image")).toContainText(
+        "Imagen bloqueada",
+      );
+      await shot("qr-reader");
       await button("Adjuntos y QR");
       await expect(page.getByText(/QR · sala/)).toBeVisible();
     }
@@ -91,6 +124,22 @@ test("synthetic workflow", async ({ page }) => {
   }
   await page.reload();
   await expect(page.locator("article")).toHaveCount(3);
+  await checkReader();
+  await expect(mail.locator(".mail-file")).toContainText("muestra.html");
+  await expect(mail.locator(".mail-body strong")).toHaveText(
+    "el diseño de la biblioteca",
+  );
+  await mail.locator(".mail-to").click();
+  await expect(mail.locator("#mail-fields")).toContainText(
+    "test@otro[.]example",
+  );
+  await button("Ver texto plano");
+  await expect(mail.locator(".mail-plain")).toContainText("Hola, equipo.");
+  await button("Ver con formato");
+  await mail.locator(".mail-to").click();
+  await button("Ocultar correo");
+  await expect(mail.locator(".mail-body")).toHaveCount(0);
+  await button("Ver correo");
   await shot("detail");
   await button("Autenticación");
   await expect(page.getByText(/sin verificar/)).toBeVisible();
@@ -102,6 +151,8 @@ test("synthetic workflow", async ({ page }) => {
     const bytes = require("fs").readFileSync(await file.path());
     if (f === "JSON") {
       expect(JSON.parse(bytes).score).toBe(95);
+      expect(JSON.parse(bytes)).not.toHaveProperty("preview");
+      expect(bytes.toString()).not.toContain("Hola, equipo.");
       if (process.env.PG_CONTAINER)
         require("fs").writeFileSync("/work/docs/assets/spanish.json", bytes);
     } else {
@@ -126,6 +177,7 @@ test("synthetic workflow", async ({ page }) => {
   await shot("mobile-history");
   await page.locator(".row").first().click();
   await expect(page.locator("article")).toHaveCount(3);
+  await checkReader();
   await shot("mobile");
   for (const value of await page.locator(".rule strong").all()) {
     expect(
@@ -141,6 +193,14 @@ test("synthetic workflow", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => (document.documentElement.style.zoom = "200%"));
   await shot("zoom");
+  expect(
+    await mail
+      .locator(".mail-subject > span")
+      .evaluate(
+        (tag) =>
+          tag.clientHeight / parseFloat(getComputedStyle(tag).lineHeight),
+      ),
+  ).toBeLessThan(2);
   for (const f of ["JSON", "PDF"]) {
     const download = page.waitForEvent("download");
     await page.getByText(f, { exact: true }).click();
@@ -152,6 +212,31 @@ test("synthetic workflow", async ({ page }) => {
   await page.evaluate(() => (document.documentElement.style.zoom = "100%"));
 
   page.on("dialog", (d) => d.accept());
+  await button("Delete analysis");
+  await expect(page.locator(".row")).toHaveCount(6);
+  await page.getByRole("link", { name: "New analysis" }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "protected-view.eml",
+    mimeType: "message/rfc822",
+    buffer: Buffer.from(
+      [
+        "From: Lab <lab@one.example>",
+        "To: Reader <reader@two.example>",
+        "Subject: [SYNTHETIC] Inert content",
+        "Date: Thu, 01 Jan 2026 10:00:00 +0100",
+        "Content-Type: text/html; charset=utf-8",
+        "",
+        '<p>Visible <b>sample</b></p><img src="https://images.example/demo.png" alt="Example">',
+        '<a href="https://one.example/">Calendar</a><p hidden>Hidden text</p>',
+        '<form><input type="text" disabled></form>',
+      ].join("\r\n"),
+    ),
+  });
+  await expect(mail).toBeVisible({ timeout: 35000 });
+  await checkReader();
+  await expect(mail.locator(".mail-body")).not.toContainText("Hidden text");
+  await expect(mail.locator(".mail-image")).toContainText("Image blocked");
+  await expect(mail.locator(".mail-link")).toHaveText("Calendar");
   await button("Delete analysis");
   await expect(page.locator(".row")).toHaveCount(6);
   expect(problems).toEqual([]);

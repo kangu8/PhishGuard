@@ -15,7 +15,12 @@ Content-Type: multipart/alternative; boundary="07-qr-0"
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
-Muestra sint=C3=A9tica de laboratorio. No requiere ninguna acci=C3=B3n.
+Hola, equipo.
+
+La exposici=C3=B3n se divide en tres salas: fotograf=C3=ADa, cartograf=C3=
+=ADa y grabado.
+
+Museo =C2=B7 Ejercicio de laboratorio
 
 --07-qr-0
 MIME-Version: 1.0
@@ -25,8 +30,10 @@ Content-Type: multipart/related; boundary="07-qr-2"
 Content-Type: text/html; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
-<p>Muestra de prueba. C=C3=B3digo QR de laboratorio.</p><img src=3D"cid:place=
-holder" alt=3D"equipo.example">
+<p>Hola, equipo.</p><p>La exposici=C3=B3n se divide en tres salas: <strong>=
+fotograf=C3=ADa, cartograf=C3=ADa y grabado.</strong></p><img src=3D"cid:pl=
+aceholder" alt=3D"equipo.example"><p>Museo =C2=B7 Ejercicio de laboratorio<=
+/p>
 
 --07-qr-2
 Content-Type: image/png
