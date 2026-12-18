@@ -1,0 +1,4 @@
+// A file opened from disk cannot load the Vite modules or use the session API.
+if (window.location.protocol === "file:") {
+  window.location.replace("http://127.0.0.1:8080/");
+}

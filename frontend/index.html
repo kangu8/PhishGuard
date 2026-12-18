@@ -1,1 +1,34 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PhishGuard</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PhishGuard</title>
+    <script src="./open-local.js" vite-ignore></script>
+    <style>
+      #startup {
+        max-width: 32rem;
+        margin: 12vh auto;
+        padding: 1.5rem;
+        font: 1rem/1.6 system-ui, sans-serif;
+        color: #0b1220;
+      }
+      #startup a { color: #08677a; font-weight: 600; }
+      #startup code { display: block; padding: 1rem; background: #f6f8fb; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="startup">
+        <h1>PhishGuard</h1>
+        <a href="http://127.0.0.1:8080/" rel="noreferrer">
+          Abrir la aplicación local / <span lang="en">Open the local app</span>
+        </a>
+        <p>Si no se abre, activa JavaScript y ejecuta este comando desde la carpeta del proyecto.</p>
+        <p lang="en">If the app does not open, enable JavaScript and run this command from the project folder.</p>
+        <code>docker compose up -d --build</code>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
