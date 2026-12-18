@@ -36,6 +36,10 @@ Keep the HttpOnly, SameSite Strict cookie from the first upload or example for s
 
 Estados / States · `queued → running → completed / partial / failed`. Un fallo deja nivel y puntos a null. Borrar cancela eliminando la fila. Failure leaves level and score null. Deletion cancels by removing the row.
 
+Con el motor `0.2.1`, la ausencia de cuerpo legible añade `no_body` a `coverage`. Cuando tampoco hay señales puntuables, el estado es `partial`, el nivel es `unassessed` y la puntuación es `null`. Puedes consultar el informe y filtrar con `level=unassessed`. Las señales observadas, por ejemplo en las cabeceras, conservan sus puntos. La búsqueda por asunto admite diferencias de mayúsculas y tildes.
+
+With engine `0.2.1`, a missing or unreadable body adds `no_body` to `coverage`. If no scoring rule fires, the status is `partial`, the level is `unassessed` and the score is `null`. Reports remain available and you can filter by `level=unassessed`. Observed signals, such as a header mismatch, retain their points. Subject search ignores case and diacritics.
+
 ## Vista de lectura / Reading pane
 
 El procesador sin red selecciona las partes MIME del cuerpo y transforma su contenido en fragmentos de texto con formato limitado. El navegador los muestra mediante componentes propios. No se inserta HTML del mensaje. Se omiten recursos, estilos y controles activos. La cabecera muestra lo declarado por el correo, incluso cuando discrepa de los datos de autenticación.
@@ -45,6 +49,10 @@ La respuesta de detalle del propietario admite un campo opcional `preview`. El p
 The offline worker selects MIME body parts and converts content into limited text fragments rendered by local components. Message HTML, resources, styles and active controls never enter the page. Displayed headers are claims made by the message.
 
 Owner detail responses can include an optional `preview` field. The single API process holds up to 32 previews in memory. Each stops being served after 15 minutes or earlier on deletion, restart or eviction. The UI clears the body when `preview_ttl` expires and checks the deadline when returning to the tab. Screenshots or manual copies can outlive deletion. History retains regular results. SQLite, reports and integrations exclude the preview. Limits are 16,000 characters per version and 400 formatted fragments. Complex mail may have a shortened or unavailable view.
+
+En los enlaces web interpretables, el fragmento de lectura incluye `target` con el nombre de host neutralizado. Pulsa la lupa o usa Intro para mostrarlo y Escape para cerrarlo con el foco en el botón. El inspector omite usuario, contraseña, puerto, ruta, parámetros y fragmento. No resuelve DNS ni sigue redirecciones. En un enlace de imagen sin texto, la regla `LABEL_TARGET` también compara el dominio del texto alternativo con el del destino. La vista ampliada mantiene los límites de longitud.
+
+For supported web links, the reading fragment includes a defanged hostname in `target`. Select the magnifying glass or press Enter to inspect it. Press Escape while focused on the button to close it. The inspector omits credentials, ports, paths, queries and fragments. It performs no DNS lookup and follows no redirects. When a linked image has no link text, `LABEL_TARGET` also compares a domain in its alt text with the destination domain. Expanding the message keeps the same preview length limits.
 
 ## v2
 

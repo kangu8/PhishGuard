@@ -17,4 +17,8 @@ La vista de lectura puede mostrar datos personales. Solo el propietario recibe s
 
 The preview may show personal data. Only the owner can retrieve its text fragments for up to 15 minutes from API memory. The UI removes expired previews. Browser copies and screenshots are outside the server's control. Keep the browser profile private. The reading pane excludes images, active links and sender HTML.
 
+La lupa muestra el host declarado por un enlace web como texto inerte. El nombre puede incluir subdominios identificativos. No revela el destino final de una redirección. Un resultado sin evaluar indica que faltan datos para calcular el riesgo.
+
+The magnifying glass displays the web link's declared host as inert text. It may contain identifying subdomains. The inspector cannot determine the end of a redirect chain. An unassessed result indicates insufficient data to estimate risk.
+
 [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [Pruebas / Tests](../../tests)

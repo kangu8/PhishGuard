@@ -20,6 +20,8 @@ Open [local PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop a messag
 
 **Reading a message.** Upload an EML or choose a built-in example to see its subject, sender, date, recipients and body. Expand the recipient line to inspect the reply address. When the message provides both versions, switch between simplified formatting and plain text. Links, images and attachments are disabled.
 
+Select a link marked with a magnifying glass to inspect its destination without visiting it. For long emails, select **Expand message**. If the body is unreadable and no rule finds evidence, the result is **Unassessed**. Try saving a complete copy of the original and scanning it again.
+
 ## What stays on your computer
 
 | Data | Local handling |
@@ -34,7 +36,7 @@ Anyone using the same browser profile can see its results. Clearing the cookie r
 
 1. Select **Booking confirmation**. The score is zero. Check the partial coverage of the calendar attachment. A message can still be fraudulent when no rule fires.
 2. Go back and choose **Committee minutes**. A password field in the HTML attachment adds 55, the email address in the display name adds 25 and the reply domain change adds 15. Total score is 95 out of 100. In **Authentication**, a recorded `pass` in an imported header is only a claim.
-3. Try [03-link.eml](tests/fixtures/synthetic/03-link.eml). A different reply domain adds 15 and the link label mismatch adds 35, bringing the total to 50, high risk.
+3. Try [03-link.eml](tests/fixtures/synthetic/03-link.eml). Select the magnifying glass next to `laboratorio[.]example` to reveal `destino[.]example`. This mismatch adds 35 points and the reply domain change adds 15, bringing the total to 50, high risk.
 4. Compare the ID of an exported [PDF](docs/assets/demo-en.pdf) with the JSON from the same scan. Open a result from **History** and choose **Delete analysis**.
 
 ![Three findings explain the synthetic message's 95 points](docs/assets/detail-en.png)

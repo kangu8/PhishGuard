@@ -2,7 +2,7 @@
 
 | Prueba / Check | Evidencia / Evidence |
 | --- | --- |
-| Python 3.12 | `uv run python -m pytest -q` · 46 pruebas / tests |
+| Python 3.12 | `uv run python -m pytest -q` · 56 pruebas / tests |
 | Lint | `uv run ruff check backend processor tests scoring.py` |
 | Navegación / Navigation | `node --test frontend/unit.mjs` · Node 24 |
 | TypeScript + Vite | `npm --prefix frontend run build` |
@@ -10,6 +10,7 @@
 | 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [English](assets/detail-en.png) · [Cobertura parcial / Partial coverage](assets/partial.png) · [Enlace / Link](assets/overview.png) · [Imagen bloqueada / Blocked image](assets/qr-reader.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
 | 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
+| 320 × 700 | [Mensaje largo / Long message](assets/long-message.png) · [Sin evaluar / Unassessed](assets/unassessed.png) |
 | 200% CSS | [Zoom](assets/zoom.png) · [PDF ES](assets/demo.pdf) · [PDF EN](assets/demo-en.pdf) |
 | 720 × 450 | [Vista compacta / Compact view](assets/compact.png) |
 
@@ -31,7 +32,9 @@
 | 06-calendar | 0 | Control de calendario con cobertura parcial / Calendar control with partial coverage |
 | 07-qr | 50 | QR, etiqueta y dominio / QR, label and domain |
 
-Estos casos validan la implementación. No miden precisión sobre correos reales. The cases verify implementation behavior. They do not measure accuracy on real mail.
+Las [pruebas del lector](../tests/test_preview.py) cubren dominios internacionales, direcciones IPv6, imágenes con enlaces y redacción de parámetros. Los [casos de cobertura](../tests/test_direct.py) incluyen mensajes vacíos, cifrados y de texto oculto. Los resultados sintéticos no miden la precisión sobre correo real.
+
+[Reader tests](../tests/test_preview.py) cover internationalized domains, IPv6 addresses, linked images and query redaction. [Coverage tests](../tests/test_direct.py) include empty, encrypted and hidden-text messages. Synthetic results do not measure accuracy on real mail.
 
 ## Seguridad / Security
 

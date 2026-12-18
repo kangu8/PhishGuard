@@ -2,6 +2,8 @@
 
 ## 0.2.0 · Sin publicar / Unreleased
 
+- Inspección local del destino de enlaces, ampliación del mensaje e historial con búsqueda sin tildes. El motor 0.2.1 compara el texto alternativo de imágenes enlazadas y distingue los mensajes sin cuerpo legible.
+- Local link inspection, expandable messages and accent-insensitive history search. Engine 0.2.1 checks linked image alt text and distinguishes messages without a readable body.
 - Explicaciones por regla compartidas con los informes. Aviso de cobertura parcial junto al veredicto, reintento de consultas y borrado de fallos. La vista del mensaje caduca también en pantalla.
 - Shared explanations for findings and reports. The verdict shows coverage gaps. Users can retry requests and remove failed scans. Previews also expire on screen.
 

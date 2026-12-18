@@ -20,6 +20,8 @@ Abre [PhishGuard local](http://127.0.0.1:8080/). Arrastra un correo o pulsa **El
 
 **Lectura del correo.** Al subir un EML o elegir un ejemplo, verás el asunto, el remitente, la fecha, los destinatarios y el cuerpo. Pulsa la flecha junto a «para» para comprobar la dirección de respuesta. Si hay dos versiones del mensaje, puedes alternar entre el formato simplificado y el texto plano. Los enlaces, imágenes y adjuntos están desactivados.
 
+Pulsa un enlace marcado con una lupa para ver el dominio de destino sin visitarlo. En mensajes largos, pulsa **Ampliar mensaje**. Si falta un cuerpo legible y ninguna regla aporta evidencia, verás **Sin evaluar**. En ese caso, intenta guardar el correo original completo y analizarlo de nuevo.
+
 ## Qué se conserva
 
 | Datos | Tratamiento local |
@@ -34,7 +36,7 @@ Cualquiera que use el mismo perfil del navegador puede ver los resultados. Al bo
 
 1. Pulsa **Confirmación de reserva**. Obtendrás 0 puntos. Revisa la cobertura parcial del calendario. La ausencia de señales no garantiza que el mensaje sea legítimo.
 2. Vuelve y elige **Acta del comité de revisión**. El campo de contraseña del HTML adjunto suma 55, la dirección que aparece en el nombre del remitente suma 25 y el cambio del dominio de respuesta suma 15. Total de 95 sobre 100. En **Autenticación**, un `pass` en la cabecera importada es solo una declaración.
-3. Prueba [03-link.eml](tests/fixtures/synthetic/03-link.eml). El cambio de dominio de respuesta suma 15 y la discrepancia entre el texto y el destino del enlace suma 35. El riesgo es alto con 50 puntos.
+3. Prueba [03-link.eml](tests/fixtures/synthetic/03-link.eml). Pulsa la lupa junto a `laboratorio[.]example` para ver el destino `destino[.]example`. Esta discrepancia suma 35 puntos y el cambio del dominio de respuesta suma 15. El riesgo es alto con 50 puntos.
 4. Descarga el PDF y el JSON de un mismo análisis y compara sus identificadores. También puedes abrir el [informe de muestra](docs/assets/demo.pdf). En **Historial** abre un resultado y pulsa **Eliminar análisis**.
 
 ![Tres señales explican los 95 puntos del correo sintético](docs/assets/detail.png)
