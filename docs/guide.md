@@ -25,7 +25,7 @@ flowchart LR
 | POST | /examples/{key} | form, qr, filename, calendar → 202 + Location |
 | POST | /analyses | multipart file → 202 + Location |
 | GET | /analyses | q, start, end, status, level, format, page · 20 por página / per page |
-| GET, DELETE | /analyses/{id} | Detalle o borrado / Detail or deletion |
+| GET, DELETE | /analyses/{id} | Detalle con lang=es o en para las explicaciones, o borrado / Detail with lang=es or en for explanations, or deletion |
 | GET | /analyses/{id}/report?format=pdf&lang=en | pdf, json · es, en |
 | GET, POST | /analyses/{id}/enrich?provider=ollama | Vista previa y confirmación / Preview and confirmation |
 | GET | /stats?start=0 | UTC Unix · solo el navegador actual / current browser only |
@@ -40,11 +40,11 @@ Estados / States · `queued → running → completed / partial / failed`. Un fa
 
 El procesador sin red selecciona las partes MIME del cuerpo y transforma su contenido en fragmentos de texto con formato limitado. El navegador los muestra mediante componentes propios. No se inserta HTML del mensaje. Se omiten recursos, estilos y controles activos. La cabecera muestra lo declarado por el correo, incluso cuando discrepa de los datos de autenticación.
 
-La respuesta de detalle del propietario admite un campo opcional `preview`. El proceso único de la API mantiene hasta 32 vistas en memoria y deja de servir cada una a los 15 minutos. El borrado, un reinicio o la expulsión por capacidad pueden retirarla antes. Una pestaña abierta puede seguir mostrando el texto recibido hasta salir o recargar. El historial conserva los resultados habituales. La vista se excluye de SQLite, los informes y las integraciones. Límite de 16 000 caracteres por versión y 400 fragmentos con formato. Si el mensaje es complejo, la vista puede acortarse u omitirse.
+La respuesta de detalle del propietario admite un campo opcional `preview`. El proceso único de la API mantiene hasta 32 vistas en memoria y deja de servir cada una a los 15 minutos. El borrado, un reinicio o la expulsión por capacidad pueden retirarla antes. El navegador también retira el cuerpo al vencer el plazo indicado en `preview_ttl` y revisa ese plazo al volver a la pestaña. Una captura o una copia manual pueden sobrevivir al borrado. El historial conserva los resultados habituales. La vista se excluye de SQLite, los informes y las integraciones. Límite de 16 000 caracteres por versión y 400 fragmentos con formato. Si el mensaje es complejo, la vista puede acortarse u omitirse.
 
 The offline worker selects MIME body parts and converts content into limited text fragments rendered by local components. Message HTML, resources, styles and active controls never enter the page. Displayed headers are claims made by the message.
 
-Owner detail responses can include an optional `preview` field. The single API process holds up to 32 previews in memory. Each stops being served after 15 minutes or earlier on deletion, restart or eviction. A tab may continue to display received text until navigation or reload. History retains regular results. SQLite, reports and integrations exclude the preview. Limits are 16,000 characters per version and 400 formatted fragments. Complex mail may have a shortened or unavailable view.
+Owner detail responses can include an optional `preview` field. The single API process holds up to 32 previews in memory. Each stops being served after 15 minutes or earlier on deletion, restart or eviction. The UI clears the body when `preview_ttl` expires and checks the deadline when returning to the tab. Screenshots or manual copies can outlive deletion. History retains regular results. SQLite, reports and integrations exclude the preview. Limits are 16,000 characters per version and 400 formatted fragments. Complex mail may have a shortened or unavailable view.
 
 ## v2
 
@@ -92,6 +92,6 @@ docker compose exec api python -m backend.backup /data/local.db /data/copy.db
 docker compose exec api python -m backend.backup /data/copy.db /data/restored-test.db
 ```
 
-Para Playwright usa un proyecto vacío phishguardqa con Chrome y ejecuta `npm --prefix frontend test`. La copia comprueba integridad, elimina sesiones y códigos e interrumpe trabajos pendientes. Rechaza destinos existentes. Para restaurar, copia el archivo comprobado a un volumen nuevo como local.db antes de arrancar la API. Protege las copias fuera del volumen.
+Para Playwright usa un proyecto vacío phishguardqa con Chrome y ejecuta `npm --prefix frontend test`. Las capturas de las pruebas locales se guardan bajo `frontend/test-results`. La copia comprueba integridad, elimina sesiones y códigos e interrumpe trabajos pendientes. Rechaza destinos existentes. Para restaurar, copia el archivo comprobado a un volumen nuevo como local.db antes de arrancar la API. Protege las copias fuera del volumen.
 
-For Playwright use an empty phishguardqa project with Chrome and run the test command above. Backup checks integrity, drops sessions and setup codes, and interrupts pending jobs. Existing targets are refused. Restore a verified file as local.db on a fresh volume before API startup. Secure off-volume copies.
+For Playwright use an empty phishguardqa project with Chrome and run the test command above. Local screenshots go under `frontend/test-results`. Backup checks integrity, drops sessions and setup codes, and interrupts pending jobs. Existing targets are refused. Restore a verified file as local.db on a fresh volume before API startup. Secure off-volume copies.

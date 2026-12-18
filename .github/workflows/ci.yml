@@ -1,5 +1,8 @@
 name: Local analysis
 on: [push, pull_request]
+concurrency:
+  group: phishguard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -15,27 +18,51 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: docker compose config --quiet
-      - if: matrix.suite == 'python'
+      - name: Validate Compose and tracked files
+        run: |
+          docker compose config --quiet
+          git ls-files -z | python3 -c '
+          import json, pathlib, sys
+          files = set(sys.stdin.buffer.read().decode().strip("\0").split("\0"))
+          root = "tests/fixtures/synthetic/"
+          cases = json.loads(pathlib.Path(root + "expected.json").read_bytes())["cases"]
+          expected = {root + case["file"] for case in cases}
+          actual = {f for f in files if f.lower().endswith((".eml", ".msg"))}
+          blocked = (".phishguard/", ".agents/", "tmp/", "data/", "backups/", "PROMPT-MAESTRO.md", "EMPIEZA-AQUI.md", "AGENTS.md")
+          if actual != expected or any(f.startswith(blocked) or f.endswith((".key", ".sqlite", ".db", ".env")) for f in files):
+              sys.exit("Unexpected private or missing fixture files")
+          '
+      - name: Check Python, release metadata and analysis contracts
+        if: matrix.suite == 'python'
         run: |
           pipx install uv
-          uv sync --frozen
+          uv sync --locked
           uv run --frozen ruff check backend processor tests scoring.py
           uv run --frozen ruff format --check backend processor tests scoring.py
           uv run --frozen python -m pytest -q
           uv run --frozen bandit -r backend processor scoring.py -ll
-      - if: matrix.suite == 'browser'
+      - name: Test the running application in Chromium
+        if: matrix.suite == 'browser'
         env:
           COMPOSE_PROJECT_NAME: phishguardqa
         run: |
           docker compose up -d --build --wait
+          curl --fail --silent http://127.0.0.1:8080/api/v1/health/ready | python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ready": True, "mode": "local"}'
+          docker compose exec -T worker python -c 'import os; assert os.listdir("/sys/class/net") == ["lo"]; assert not os.path.exists("/data/local.db")'
           cd frontend
           npm ci
           docker run --rm -v "$PWD:/web:ro" -w /web node:24-alpine node --test unit.mjs
           npm run build
           npx playwright install --with-deps chromium
           npm test
-      - if: matrix.suite == 'security'
+          git diff --exit-code
+      - name: Stop the test instance
+        if: always() && matrix.suite == 'browser'
+        env:
+          COMPOSE_PROJECT_NAME: phishguardqa
+        run: docker compose down
+      - name: Scan secrets, source, dependencies and all runtime images
+        if: matrix.suite == 'security'
         run: |
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks git /repo --redact
           docker run --rm -v "$PWD:/src:ro" semgrep/semgrep semgrep scan --metrics=off --config p/python --error backend processor scoring.py

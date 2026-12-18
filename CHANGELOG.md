@@ -1,6 +1,9 @@
 # Cambios / Changes
 
-## Sin publicar / Unreleased
+## 0.2.0 · Sin publicar / Unreleased
+
+- Explicaciones por regla compartidas con los informes. Aviso de cobertura parcial junto al veredicto, reintento de consultas y borrado de fallos. La vista del mensaje caduca también en pantalla.
+- Shared explanations for findings and reports. The verdict shows coverage gaps. Users can retry requests and remove failed scans. Previews also expire on screen.
 
 - Vista de correo temporal en archivos y ejemplos, con cabeceras desplegables, texto plano y formato simplificado.
 - Temporary reading pane for uploads and examples with expandable headers, plain text and limited formatting.
