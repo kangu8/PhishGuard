@@ -1,0 +1,33 @@
+x-common: &common
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 96
+  mem_limit: 512m
+  cpus: 1
+  restart: unless-stopped
+services:
+  api:
+    <<: *common
+    build: {context: ., target: api}
+    volumes: [store:/data, exchange:/exchange]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready')"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  worker:
+    <<: *common
+    build: {context: ., target: worker}
+    network_mode: none
+    volumes: [exchange:/exchange]
+  web:
+    <<: *common
+    build: {context: ., target: web}
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:8080:8080"]
+volumes:
+  store:
+  exchange:

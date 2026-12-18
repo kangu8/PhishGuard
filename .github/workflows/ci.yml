@@ -1,0 +1,47 @@
+name: Local analysis
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [python, browser, security]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: docker compose config --quiet
+      - if: matrix.suite == 'python'
+        run: |
+          pipx install uv
+          uv sync --frozen
+          uv run --frozen ruff check backend processor tests
+          uv run --frozen ruff format --check backend processor tests
+          uv run --frozen python -m pytest -q
+          uv run --frozen bandit -r backend processor -ll
+      - if: matrix.suite == 'browser'
+        env:
+          COMPOSE_PROJECT_NAME: phishguardqa
+        run: |
+          docker compose up -d --build --wait
+          cd frontend
+          npm ci
+          docker run --rm -v "$PWD:/web:ro" -w /web node:24-alpine node --test unit.mjs
+          npm run build
+          npx playwright install --with-deps chromium
+          npm test
+      - if: matrix.suite == 'security'
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks git /repo --redact
+          docker run --rm -v "$PWD:/src:ro" semgrep/semgrep semgrep scan --metrics=off --config p/python --error backend processor
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /src
+          docker compose -p pgscan build
+          for service in api worker web; do
+            docker image save "pgscan-$service" -o "$RUNNER_TEMP/scan.tar"
+            docker run --rm -v "$RUNNER_TEMP/scan.tar:/scan.tar:ro" aquasec/trivy image --input /scan.tar --severity HIGH,CRITICAL --exit-code 1
+          done

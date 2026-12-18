@@ -1,0 +1,449 @@
+import hashlib
+import json
+import threading
+from contextlib import asynccontextmanager
+from typing import Literal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from backend.db import engine, exchange, execute, migrate, now, text, token
+from backend.jobs import clear, loop
+from backend.local_services import configure
+from backend.providers import dispatch, names, preview, registry
+from backend.report import describe, pdf
+
+
+@asynccontextmanager
+async def lifespan(app):
+    migrate()
+    configure(registry)
+    stop = threading.Event()
+    worker = threading.Thread(target=loop, args=(stop,), daemon=True)
+    worker.start()
+    yield
+    stop.set()
+    worker.join()
+
+
+app = FastAPI(
+    lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url="/api/v1/openapi.json"
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+api = APIRouter(prefix="/api/v1")
+passwords = PasswordHasher()
+attempts = []
+lock = threading.Lock()
+
+
+def error(req, status):
+    en = req.headers.get("accept-language", "").startswith("en")
+    return JSONResponse(
+        {
+            "code": "HTTP_" + str(status),
+            "message": ("Request rejected" if en else "Petición rechazada"),
+            "request_id": token(),
+        },
+        status,
+    )
+
+
+@app.exception_handler(HTTPException)
+async def reject(req, exc):
+    return error(req, exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(req, exc):
+    return error(req, 422)
+
+
+@app.middleware("http")
+async def guard(req: Request, next_handler):
+    if req.method != "GET":
+        if req.headers.get("x-phishguard") != "1" or req.headers.get("origin") not in (
+            None,
+            str(req.base_url).rstrip("/"),
+        ):
+            return error(req, 403)
+        length = req.headers.get("content-length", "0")
+        if not length.isdecimal() or len(length) > 8 or int(length) > 11 * 1048576:
+            return error(req, 413)
+    res = await next_handler(req)
+    res.headers["Cache-Control"] = "no-store"
+    return res
+
+
+def digest(s):
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def user(req: Request):
+    rows = execute(
+        "select users.name,role from users join sessions using(name) where hash=:h and expires>:t",
+        h=digest(req.cookies.get("pg", "")),
+        t=now(),
+    )
+    if not rows:
+        raise HTTPException(401)
+    return rows[0]
+
+
+current_user = Depends(user)
+
+
+def admin(u=current_user):
+    if u["role"] != "admin":
+        raise HTTPException(403)
+    return u
+
+
+administrator = Depends(admin)
+
+
+def audit(u, action):
+    execute("insert into audit values(:u,:a,:t)", u=u["name"], a=action, t=now())
+
+
+class Login(BaseModel):
+    name: str = Field(pattern="^[a-zA-Z0-9_-]{2,40}$")
+    password: str = Field(min_length=12, max_length=128)
+
+
+class Setup(Login):
+    code: str
+
+
+class Account(Login):
+    role: Literal["analyst", "reader", "admin"]
+
+
+@api.get("/health/live")
+def live():
+    return {"live": True}
+
+
+@api.get("/health/ready")
+def ready():
+    return {"setup": not execute("select 1 from users limit 1")}
+
+
+def rate():
+    with lock:
+        attempts[:] = [t for t in attempts if t > now() - 60]
+        if len(attempts) >= 10:
+            raise HTTPException(429)
+        attempts.append(now())
+
+
+@api.post("/auth/setup")
+def setup(body: Setup):
+    rate()
+    credential = passwords.hash(body.password)
+    with engine.begin() as conn:
+        if not conn.execute(
+            text(
+                "delete from setup where hash=:h and expires>:t and not exists(select 1 from users)"
+            ),
+            {"h": digest(body.code), "t": now()},
+        ).rowcount:
+            raise HTTPException(403)
+        conn.execute(
+            text("insert into users values(:n,:p,'admin')"),
+            {"n": body.name, "p": credential},
+        )
+    return {"created": True}
+
+
+@api.post("/auth/login")
+def login(body: Login, res: Response, req: Request):
+    rate()
+    rows = execute("select credential from users where name=:n", n=body.name)
+    try:
+        if not rows or not passwords.verify(rows[0]["credential"], body.password):
+            raise HTTPException(401)
+    except VerifyMismatchError:
+        raise HTTPException(401) from None
+    sid = token()
+    execute("delete from sessions where hash=:h", h=digest(req.cookies.get("pg", "")))
+    execute(
+        "insert into sessions values(:h,:n,:t)",
+        h=digest(sid),
+        n=body.name,
+        t=now() + 28800,
+    )
+    res.set_cookie(
+        "pg", sid, httponly=True, samesite="strict", secure=req.url.scheme == "https"
+    )
+    return {"ok": True}
+
+
+@api.get("/auth/me")
+def me(u=current_user):
+    return u
+
+
+@api.post("/auth/logout")
+def logout(req: Request, res: Response):
+    execute("delete from sessions where hash=:h", h=digest(req.cookies.get("pg", "")))
+    res.delete_cookie("pg")
+    return {}
+
+
+@api.get("/users")
+def users(u=administrator):
+    return dict(
+        users=execute("select name,role from users"),
+        **execute("select * from settings")[0],
+    )
+
+
+@api.post("/users")
+def create(body: Account, u=administrator):
+    if not execute(
+        "insert or ignore into users values(:n,:p,:r)",
+        n=body.name,
+        p=passwords.hash(body.password),
+        r=body.role,
+    ):
+        raise HTTPException(409)
+    audit(u, "create")
+    return {}
+
+
+@api.put("/users/{name}")
+def role(name: str, role: Literal["admin", "analyst", "reader"], u=administrator):
+    if u["name"] == name:
+        raise HTTPException(403)
+    with engine.begin() as conn:
+        if not conn.execute(
+            text("update users set role=:role where name=:name"),
+            {"name": name, "role": role},
+        ).rowcount:
+            raise HTTPException(404)
+        conn.execute(text("delete from sessions where name=:name"), {"name": name})
+        conn.execute(text("delete from shares where name=:name"), {"name": name})
+    audit(u, "role")
+    return {}
+
+
+@api.put("/retention")
+def retention(days: int, u=administrator):
+    if not 1 <= days <= 365:
+        raise HTTPException(422)
+    execute("update settings set days=:d", d=days)
+    return {}
+
+
+ACCESS = "(:role='admin' or (:role='analyst' and owner=:name) or (:role='reader' and jobs.id in (select job from shares where name=:name)))"
+
+
+def scoped(sql, u, **kw):
+    return execute(
+        sql.replace("{access}", ACCESS), role=u["role"], name=u["name"], **kw
+    )
+
+
+def unpack(row):
+    result = json.loads(row.pop("result") or "{}")
+    return {"score": None, "level": None} | row | result
+
+
+def get(id, u):
+    rows = scoped("select * from jobs where id=:key and {access}", u, key=id)
+    if not rows:
+        raise HTTPException(404)
+    return unpack(rows[0])
+
+
+def writer(u):
+    if u["role"] == "reader":
+        raise HTTPException(403)
+
+
+@api.post("/analyses", status_code=202)
+def upload(file: UploadFile, response: Response, u=current_user):
+    writer(u)
+    fmt = (file.filename or "").lower().rpartition(".")[2]
+    if fmt not in ("eml", "msg"):
+        raise HTTPException(415)
+    raw = file.file.read(10485761)
+    if not raw:
+        raise HTTPException(422)
+    if len(raw) > 10485760:
+        raise HTTPException(413)
+    key = token()
+    path = exchange / (key + ".raw")
+    path.write_bytes(raw)
+    try:
+        if not execute(
+            """insert into jobs(id,owner,created,format,size,sha256,status,deadline)
+  select :id,:owner,:t,:fmt,:size,:sha,'queued',:deadline where
+  (select count(*) from jobs where status in ('running','queued'))<8""",
+            id=key,
+            owner=u["name"],
+            t=now(),
+            fmt=fmt,
+            size=len(raw),
+            sha=hashlib.sha256(raw).hexdigest(),
+            deadline=now() + 270,
+        ):
+            raise HTTPException(429)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    response.headers["Location"] = "/api/v1/analyses/" + key
+    return {"id": key, "status": "queued"}
+
+
+@api.get("/analyses")
+def history(
+    q: str = "",
+    status: str = "",
+    level: str = "",
+    format: str = "",
+    start: int = 0,
+    end: int = 9999999999,
+    page: int = 1,
+    u=current_user,
+):
+    rows = scoped(
+        """select * from jobs where {access} and created between :start and :end
+ and (:status='' or status=:status) and (:fmt='' or format=:fmt)
+ and (:level='' or json_extract(result,'$.level')=:level)
+ and (:q='' or instr(lower(json_extract(result,'$.subject')),lower(:q)) or id=:q)
+ order by created desc,rowid desc limit 21 offset :offset""",
+        u,
+        start=start,
+        end=end,
+        status=status,
+        fmt=format,
+        level=level,
+        q=q,
+        offset=max(0, page - 1) * 20,
+    )
+    return {
+        "items": [
+            {
+                k: v
+                for k, v in unpack(r).items()
+                if k
+                in ("id", "created", "format", "subject", "status", "level", "score")
+            }
+            for r in rows[:20]
+        ],
+        "more": len(rows) > 20,
+    }
+
+
+@api.get("/stats")
+def stats(start: int = 0, u=current_user):
+    return {
+        "series": scoped(
+            "select date(created,'unixepoch') as day,json_extract(result,'$.level') as level,count(*) as n from jobs where {access} and created>=:start group by day,level order by day",
+            u,
+            start=start,
+        ),
+        "rules": scoped(
+            "select json_extract(value,'$.rule_id') as rule,count(*) as n from jobs,json_each(jobs.result,'$.findings') where {access} and created>=:start group by rule order by n desc",
+            u,
+            start=start,
+        ),
+    }
+
+
+@api.get("/analyses/{id}")
+def detail(id: str, u=current_user):
+    return get(id, u)
+
+
+@api.put("/analyses/{id}/share")
+def share(id: str, name: str, grant: bool, u=administrator):
+    get(id, u)
+    if not execute("select 1 from users where name=:n and role='reader'", n=name):
+        raise HTTPException(422)
+    execute(
+        "insert or ignore into shares values(:id,:n)"
+        if grant
+        else "delete from shares where job=:id and name=:n",
+        id=id,
+        n=name,
+    )
+    audit(u, "grant" if grant else "revoke")
+    return {}
+
+
+@api.delete("/analyses/{id}")
+def delete(id: str, u=current_user):
+    writer(u)
+    get(id, u)
+    execute("delete from jobs where id=:k", k=id)
+    clear(id)
+    audit(u, "delete")
+    return {}
+
+
+@api.get("/analyses/{id}/report")
+def report(
+    id: str,
+    format: Literal["pdf", "json"],
+    lang: Literal["es", "en"] = "es",
+    u=current_user,
+):
+    data = get(id, u)
+    if data["score"] is None:
+        raise HTTPException(409)
+    data.pop("owner")
+    data["language"] = lang
+    data["labels"] = describe(data, lang == "en")
+    return Response(
+        pdf(data, lang == "en") if format == "pdf" else json.dumps(data),
+        media_type="application/" + format,
+        headers={
+            "Content-Disposition": 'attachment; filename="phishguard.' + format + '"'
+        },
+    )
+
+
+@api.get("/analyses/{id}/enrich")
+def options(id: str, u=current_user):
+    writer(u)
+    job = get(id, u)
+    return {
+        p: preview(job, p) if p in registry and job["score"] is not None else None
+        for p in names
+    }
+
+
+@api.post("/analyses/{id}/enrich")
+def enrich(id: str, provider: str, confirmed: dict, u=current_user):
+    writer(u)
+    if provider not in names:
+        raise HTTPException(422)
+    result = dispatch(provider, get(id, u), confirmed)
+    audit(u, provider + "_" + result["state"])
+    return result
+
+
+@api.get("/auth/session")
+def session(req: Request):
+    try:
+        return user(req)
+    except HTTPException:
+        return None
+
+
+app.include_router(api)

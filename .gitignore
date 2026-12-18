@@ -1,0 +1,44 @@
+# Local Codex brief
+/.agents/
+/.phishguard/
+/AGENTS.md
+/EMPIEZA-AQUI.md
+/PROMPT-MAESTRO.md
+# Private runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.eml
+*.msg
+!tests/fixtures/synthetic/01-control.eml
+!tests/fixtures/synthetic/02-reply.eml
+!tests/fixtures/synthetic/03-link.eml
+/data/
+/secrets/
+/uploads/
+/exports/
+/tmp/
+/backups/
+# Build and test artifacts
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+coverage/
+htmlcov/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db

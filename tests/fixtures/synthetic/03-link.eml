@@ -1,0 +1,30 @@
+From: Laboratorio <equipo@laboratorio.example>
+To: Analista <analista@revision.example>
+Subject: =?utf-8?q?=5BSINT=C3=89TICO=5D_Comprobaci=C3=B3n?= de dos dominios de
+ ejemplo
+Date: Tue, 06 Jan 2026 10:03:00 +0000
+Message-ID: <demo-3@laboratorio.example>
+Reply-To: ensayo@respuesta.example
+Authentication-Results:
+ mx.laboratorio.example; spf=pass smtp.mailfrom=laboratorio.example
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="PhishGuard-Synthetic-Example-03"
+
+--PhishGuard-Synthetic-Example-03
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Muestra sint=C3=A9tica para pruebas locales de PhishGuard. No requiere ningun=
+a acci=C3=B3n.
+
+--PhishGuard-Synthetic-Example-03
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Ejemplo sint=C3=A9tico de dos dominios reservados para pruebas=
+ de formato.</p><a href=3D"https://destino.example/muestra">https://laborator=
+io.example/muestra</a></body></html>
+
+--PhishGuard-Synthetic-Example-03--

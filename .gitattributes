@@ -1,0 +1,4 @@
+*.pdf binary
+*.gif binary
+*.png binary
+*.eml -text

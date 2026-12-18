@@ -1,0 +1,31 @@
+{
+  "ruleset": "v1",
+  "cases": [
+    {
+      "file": "01-control.eml",
+      "score": 0,
+      "level": "low",
+      "rule_ids": [],
+      "spf_verified": false
+    },
+    {
+      "file": "02-reply.eml",
+      "score": 15,
+      "level": "low",
+      "rule_ids": [
+        "REPLY_DOMAIN"
+      ],
+      "spf_verified": false
+    },
+    {
+      "file": "03-link.eml",
+      "score": 50,
+      "level": "high",
+      "rule_ids": [
+        "REPLY_DOMAIN",
+        "LABEL_TARGET"
+      ],
+      "spf_verified": false
+    }
+  ]
+}
