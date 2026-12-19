@@ -1,6 +1,30 @@
 """Explanations shared by the detail view and the local reports."""
 
 REASONS = {
+    "CARD_REPLY": (
+        "Se solicitan datos de tarjeta por correo. Comprueba la petición desde el servicio de pago habitual.",
+        "The message asks for card details by email. Check the request through your usual payment service.",
+    ),
+    "BRAND_SENDER": (
+        "El nombre del remitente coincide con una marca, pero el dominio está fuera de su lista local de referencia. Puede ser un intermediario.",
+        "The sender name matches a brand while its domain is outside the local reference list. An intermediary may be involved.",
+    ),
+    "BRAND_DOMAIN": (
+        "El dominio contiene el nombre de una marca o una variante parecida. Compara los dos dominios antes de confiar en el mensaje.",
+        "This domain contains a brand name or a close spelling. Compare both domains before trusting the message.",
+    ),
+    "GIFT_CODE": (
+        "Se pide comprar tarjetas regalo y compartir los códigos. Confirma la solicitud por otro canal.",
+        "The request combines buying gift cards with sharing their codes. Verify it through a separate channel.",
+    ),
+    "PRIVATE_TRANSFER": (
+        "Se pide una transferencia urgente con instrucciones de mantenerla en secreto o evitar comprobaciones. Confirma el pago por teléfono.",
+        "An urgent transfer request includes secrecy or instructions to skip checks. Verify the payment by phone.",
+    ),
+    "INSECURE_ACCESS": (
+        "La dirección de acceso emplea HTTP sin cifrar. Abre el servicio desde tu aplicación habitual.",
+        "The sign-in address uses unencrypted HTTP. Use your usual app to access the service.",
+    ),
     "SECRET_REPLY": (
         "El texto pide compartir una contraseña, un PIN o un código de acceso. No lo envíes. Contacta con el servicio desde su aplicación oficial.",
         "The message asks you to share a password, PIN or access code. Keep it private and contact the service through its official app.",

@@ -1,10 +1,12 @@
 import hashlib
 import json
+import re
 import threading
 import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
@@ -28,7 +30,7 @@ from backend.guidance import explanations
 from backend.jobs import clear, loop
 from backend.local_services import configure
 from backend.providers import dispatch, names, preview, registry
-from backend.report import describe, pdf
+from backend.report import describe, indicators_csv, pdf
 from scoring import ENGINE, VERSION
 
 
@@ -276,6 +278,7 @@ def writer(u):
 
 
 EXAMPLES = {
+    "account": "08-account.eml",
     "form": "04-form.eml",
     "filename": "05-filename.eml",
     "calendar": "06-calendar.eml",
@@ -296,14 +299,37 @@ def example_analysis(example: str, response: Response, u=current_user):
 def upload(file: UploadFile, response: Response, u=current_user):
     writer(u)
     fmt = (file.filename or "").lower().rpartition(".")[2]
-    if fmt not in ("eml", "msg"):
+    if fmt not in ("eml", "msg", "pdf"):
         raise HTTPException(415)
     raw = file.file.read(10485761)
     if not raw:
         raise HTTPException(422)
     if len(raw) > 10485760:
         raise HTTPException(413)
+    if fmt == "pdf" and not raw.startswith(b"%PDF-"):
+        raise HTTPException(422)
+    if fmt == "pdf" and len(raw) > 5242880:
+        raise HTTPException(413)
     return enqueue(raw, fmt, response, u)
+
+
+class LinkRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=8192)
+
+
+@api.post("/links", status_code=202)
+def inspect_link(link: LinkRequest, response: Response, u=current_user):
+    writer(u)
+    value = link.url.strip()
+    try:
+        if not re.fullmatch(r"https?://[^\s<>\\\x00-\x1f]+", value, re.IGNORECASE):
+            raise ValueError
+        parts = urlsplit(value)
+        if not parts.hostname or parts.port == 0:
+            raise ValueError
+    except ValueError as exc:
+        raise HTTPException(422) from exc
+    return enqueue(value.encode(), "url", response, u)
 
 
 def enqueue(raw, fmt, response, u):
@@ -437,7 +463,7 @@ def delete(id: str, u=current_user):
 @api.get("/analyses/{id}/report")
 def report(
     id: str,
-    format: Literal["pdf", "json"],
+    format: Literal["pdf", "json", "csv"],
     lang: Literal["es", "en"] = "es",
     u=current_user,
 ):
@@ -445,6 +471,14 @@ def report(
     if data["status"] not in ("completed", "partial"):
         raise HTTPException(409)
     data.pop("owner")
+    if format == "csv":
+        return Response(
+            indicators_csv(data),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": 'attachment; filename="phishguard-ioc.csv"'
+            },
+        )
     data["language"] = lang
     data["labels"] = describe(data, lang == "en")
     return Response(

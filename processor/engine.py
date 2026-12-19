@@ -7,6 +7,7 @@ import re
 import unicodedata
 from difflib import SequenceMatcher
 from email import policy
+from email.message import EmailMessage
 from email.parser import BytesParser
 from ipaddress import ip_address
 from itertools import islice
@@ -27,6 +28,7 @@ from processor.context import (
     normalized,
     plain_link_context,
 )
+from processor.identity import claimed_brand, inspect_brand
 from processor.preview import (
     has_visible_text,
     hidden,
@@ -156,7 +158,17 @@ def before_link(link):
 def analyze(raw, fmt, *, include_preview=False):
     if not raw or len(raw) > 10485760:
         raise ValueError
-    m = msg(raw) if fmt == "msg" else parse_eml(raw)
+    if fmt in ("pdf", "url"):
+        m = EmailMessage()
+        m["Subject"] = fmt.upper()
+        if fmt == "pdf":
+            if not raw.startswith(b"%PDF-"):
+                raise ValueError
+            m.set_content(raw, maintype="application", subtype="pdf")
+    elif fmt in ("eml", "msg"):
+        m = msg(raw) if fmt == "msg" else parse_eml(raw)
+    else:
+        raise ValueError
     if not (m["From"] or m["Subject"] or m["Date"]):
         raise ValueError
     gaps = set(["msg_subset"] if fmt == "msg" else [])
@@ -236,6 +248,8 @@ def analyze(raw, fmt, *, include_preview=False):
         for header in message.get_all("From", []):
             for addr in header.addresses:
                 actual = domain(addr.domain)
+                claimed_brand(addr.display_name, actual, origin or "From", hit)
+                inspect_brand(addr.domain or "", actual, origin or "From", hit)
                 for name in re.findall(r"@([\w.-]+)", addr.display_name or ""):
                     display = domain(name)
                     if actual and display and display != actual:
@@ -443,8 +457,24 @@ def analyze(raw, fmt, *, include_preview=False):
         inspect_requests(t, source, hit)
         return markup, has_visible_text(soup) if html else readable(t)
 
+    title = (
+        "PDF · " + hashlib.sha256(raw).hexdigest()[:12]
+        if fmt == "pdf"
+        else safe(m["Subject"] or "")
+    )
+    if fmt == "url":
+        value = raw.decode().strip()
+        if not re.fullmatch(r"https?://[^\s<>]+", value, re.IGNORECASE):
+            raise ValueError
+        dest = scan_url(value, "URL", m)
+        if not dest:
+            raise ValueError
+        title = dest[:90]
+        gaps.add("url_only")
+        parts.clear()
     images = []
-    has_body = False
+    documents = 0
+    has_body = fmt in ("pdf", "url")
     for p, context in parts:
         if context not in domains:
             domains[context] = inspect_headers(context, "Attached email")
@@ -504,7 +534,28 @@ def analyze(raw, fmt, *, include_preview=False):
             )
             if kind == "unknown" and markup:
                 kind = "html"
-            if kind in ("pdf", "zip") or (kind == "unknown" and mime != "text/plain"):
+            if kind == "pdf":
+                from processor.documents import PDF_ERRORS, inspect_pdf
+
+                documents += 1
+                readable_pdf = False
+                if documents > 3:
+                    gaps.add("limit")
+                else:
+                    try:
+                        readable_pdf = inspect_pdf(
+                            data,
+                            gaps,
+                            lambda value, src, ctx=context: scan_url(value, src, ctx),
+                            qr,
+                            lambda content: inspect_requests(content, "PDF text", hit),
+                        )
+                    except PDF_ERRORS:
+                        # A damaged attachment must not discard evidence in the outer email.
+                        gaps.add("pdf_error")
+                if not readable_pdf:
+                    gaps.add("unreadable_pdf")
+            elif kind == "zip" or (kind == "unknown" and mime != "text/plain"):
                 gaps.add("attachment")
             item = {
                 "declared": safe(mime.replace("/", " ")),
@@ -552,7 +603,7 @@ def analyze(raw, fmt, *, include_preview=False):
         gaps.add("no_body")
     score, risk = verdict(hits, gaps)
     preview = {}
-    if include_preview:
+    if include_preview and fmt in ("eml", "msg"):
         try:
             preview["preview"] = reading_copy(m)
         except (ValueError, TypeError, LookupError, AttributeError, RecursionError):
@@ -562,7 +613,7 @@ def analyze(raw, fmt, *, include_preview=False):
         **preview,
         "ruleset": VERSION,
         "engine": ENGINE,
-        "subject": safe(m["Subject"] or ""),
+        "subject": title,
         "score": score,
         "level": risk,
         "findings": list(hits.values()),

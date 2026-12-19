@@ -1433,3 +1433,195 @@ dialog .primary.confirm-delete:hover {
     transition: none !important;
   }
 }
+.pick-row,
+.inspect-url,
+.batch li,
+.stats-actions,
+.stat,
+.days,
+.statistics summary,
+.difference span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pick-row {
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.drop .url-toggle,
+.drop .inspect-url {
+  pointer-events: auto;
+}
+.url-toggle {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.return-file {
+  margin-top: 10px;
+}
+.inspect-url input,
+.stats-actions select {
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 4px;
+  color: var(--ink);
+}
+.inspect-url input {
+  flex: 1;
+}
+.inspect-url button {
+  padding: 14px;
+}
+.intro {
+  min-width: 0;
+}
+.batch {
+  border: 1px solid var(--line);
+  background: var(--sheet);
+  margin-top: 24px;
+  padding: 20px;
+}
+.batch ul {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.batch li,
+.stats-actions,
+.stat,
+.days {
+  justify-content: space-between;
+}
+.batch li {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+.batch a {
+  font-variant-numeric: tabular-nums;
+}
+.batch-error,
+.link-reason {
+  color: var(--danger);
+}
+.stats-actions {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 12px 0;
+}
+.statistics {
+  margin: 18px 0;
+}
+.statistics summary {
+  font-weight: 600;
+  cursor: pointer;
+  width: fit-content;
+}
+.statistics summary:after {
+  content: "+";
+  font-size: 18px;
+}
+.statistics[open] summary:after {
+  content: "−";
+}
+.statistics summary svg {
+  width: 18px;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+  border-block: 1px solid var(--line);
+  padding: 20px 0;
+}
+.stats-grid h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.stat {
+  font-size: 14px;
+  margin-top: 8px;
+  align-items: baseline;
+}
+.daily {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+}
+.daily span {
+  flex: 1;
+  background: var(--safe);
+}
+.days {
+  margin-top: 4px;
+}
+code.difference {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px;
+}
+.difference span {
+  min-width: 0;
+  gap: 8px;
+}
+.difference bdi {
+  min-width: 0;
+}
+.difference mark,
+.flagged,
+button.mail-link.flagged {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border-radius: 2px;
+}
+.flagged-from {
+  border-inline-start: 3px solid var(--danger);
+  padding-inline-start: 12px;
+}
+.link-reason {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+@media (max-width: 660px) {
+  .intro {
+    width: 100%;
+  }
+  .pick-row {
+    justify-content: center;
+    gap: 10px 18px;
+  }
+  .inspect-url {
+    gap: 6px;
+    max-width: 100%;
+  }
+  .actions {
+    gap: 14px;
+  }
+  .actions > div {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .actions .export {
+    font-size: 14px;
+    padding: 7px 9px;
+  }
+  .stats-actions {
+    flex-wrap: wrap;
+  }
+  .batch {
+    padding: 14px;
+  }
+}

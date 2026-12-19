@@ -109,7 +109,7 @@ def test_linked_image_label_is_compared_without_loading_image():
         subtype="html",
     )
     result = analyze(mail.as_bytes(), "eml", include_preview=True)
-    assert result["score"] == 35 and result["engine"] == "0.3.0"
+    assert result["score"] == 35 and result["engine"] == "0.4.0"
     assert result["findings"][0]["evidence"] == ["one[.]example → other[.]example"]
     assert result["preview"]["parts"] == [
         {"kind": "image", "text": "one[.]example", "target": "other[.]example"}

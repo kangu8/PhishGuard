@@ -1,0 +1,11 @@
+From: Laboratorio <avisos@taller.example>
+To: Equipo <demo@lab.example>
+Subject: [SINTÉTICO] Cuenta suspendida
+Date: Wed, 18 Feb 2026 10:00:00 +0100
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<p>Ejercicio de laboratorio. El enlace de prueba incluye un dominio distinto al del remitente.</p>
+<p><a href="https://test.safelinks.protection.outlook.com/?url=https%3A%2F%2Fotro.example%2F">Verificar cuenta</a></p>
+<p>PhishGuard permite ver ambos dominios sin visitar la página.</p>

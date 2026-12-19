@@ -22,11 +22,12 @@ flowchart LR
 | Método / Method | Ruta / Path | Datos / Data |
 |---|---|---|
 | GET | /health/live, /health/ready | Vida y modo local / Liveness and local mode |
-| POST | /examples/{key} | form, qr, filename, calendar → 202 + Location |
-| POST | /analyses | multipart file → 202 + Location |
+| POST | /examples/{key} | form, qr, filename, calendar, account → 202 + Location |
+| POST | /analyses | multipart file · EML, MSG, PDF → 202 + Location |
+| POST | /links | JSON `{"url":"https://lab.example/"}` → 202 + Location |
 | GET | /analyses | q, start, end, status, level, format, page · 20 por página / per page |
 | GET, DELETE | /analyses/{id} | Detalle con lang=es o en para las explicaciones, o borrado / Detail with lang=es or en for explanations, or deletion |
-| GET | /analyses/{id}/report?format=pdf&lang=en | pdf, json · es, en |
+| GET | /analyses/{id}/report?format=pdf&lang=en | pdf, json · es, en · csv (IOC) |
 | GET, POST | /analyses/{id}/enrich?provider=ollama | Vista previa y confirmación / Preview and confirmation |
 | GET | /stats?start=0 | UTC Unix · solo el navegador actual / current browser only |
 
@@ -54,7 +55,20 @@ En los enlaces web interpretables, el fragmento de lectura incluye `target` con 
 
 For supported web links, the reading fragment includes a defanged hostname in `target`. Select the magnifying glass or press Enter to inspect it. Press Escape while focused on the button to close it. The inspector omits credentials, ports, paths, queries and fragments. It performs no DNS lookup and follows no redirects. When a linked image has no link text, `LABEL_TARGET` also compares a domain in its alt text with the destination domain. Expanding the message keeps the same preview length limits.
 
-## v3
+## v4
+
+El motor 0.4.0 conserva los 21 pesos de v3. La [lista local de dominios](../processor/identity.py) contiene referencias para Microsoft, Google, Amazon, PayPal, Apple, Netflix y Dropbox. Es incompleta. Un intermediario o un dominio regional pueden generar falsos positivos. Una coincidencia de dominio no acredita al remitente.
+
+Engine 0.4.0 keeps the 21 weights from v3. The [local domain list](../processor/identity.py) covers Microsoft, Google, Amazon, PayPal, Apple, Netflix and Dropbox. It is incomplete. Intermediaries and regional domains can trigger false positives. A matching domain does not authenticate the sender.
+
+### Archivos, enlaces y exportación / Files, links and exports
+
+- **ES** · El navegador envía hasta ocho archivos, uno por petición. Cada uno tiene un ID y un resultado propios. La cola admite ocho trabajos activos en total y devuelve 429 si se llena. El límite es de 10 MiB por EML o MSG y de 5 MiB por PDF independiente. El historial muestra el dominio neutralizado de una URL o una referencia corta al hash del PDF. El CSV agrupa indicadores por tipo, origen y valor, sin direcciones completas. El panel de estadísticas resume los últimos 7 o 30 días UTC del perfil, con independencia de los filtros del listado.
+- **EN** · The browser submits up to eight files, one per request. Each has a separate ID and result. The queue accepts eight active jobs in total and returns 429 when full. EML and MSG files are limited to 10 MiB each and standalone PDFs to 5 MiB. History shows the defanged URL domain or a short PDF hash reference. CSV exports deduplicate indicators by type, source and value and omit full URLs. History statistics cover the profile’s last 7 or 30 UTC days independently of list filters.
+
+El análisis de URL acepta HTTP y HTTPS, hasta 8192 caracteres. No visita la página ni comprueba su reputación. Para los PDF se inspeccionan hasta tres documentos por mensaje, de hasta 5 MiB cada uno. Por documento se leen hasta diez páginas, 30 000 caracteres y 100 anotaciones por página, y ocho imágenes rasterizadas compatibles con un presupuesto conjunto de 12 megapíxeles. La lectura usa los [límites de pypdf](https://pypdf.readthedocs.io/en/stable/user/security.html) en el proceso aislado. No se renderizan páginas, se hace OCR ni se ejecutan acciones. La cobertura de URL y PDF es parcial. Un PDF ilegible sin señales deja el resultado sin evaluar.
+
+URL checks accept HTTP and HTTPS up to 8,192 characters. They do not visit the page or check its reputation. Up to three PDFs per message are inspected, each at most 5 MiB. Each document is limited to ten pages, 30,000 characters and 100 annotations per page, and eight supported raster images totaling at most 12 megapixels. The isolated worker uses pypdf limits. It does not render pages, perform OCR or execute actions. URL and PDF coverage is partial. An unreadable PDF without scoring evidence leaves the result unassessed.
 
 La vista temporal puede contener datos privados. En el asunto abreviado para historial e informes se ocultan secuencias de 4 a 10 dígitos, incluso con espacios o guiones, cuando van acompañadas de indicadores como «código», «OTP» o «PIN». Revisa el informe antes de compartirlo. Este filtro no anonimiza todos los datos personales.
 
@@ -83,6 +97,12 @@ The temporary preview may contain private data. In the shortened subject for his
 | MIXED_SCRIPT | 25 | Al menos dos alfabetos entre latino, griego y cirílico en una misma etiqueta / A label mixes at least two of Latin, Greek and Cyrillic |
 | EXTERNAL_FORM | 45 | Formulario con campos sensibles y destino externo al remitente / Sensitive form with a destination outside the sender’s domain |
 | AUTO_REDIRECT | 25 | Redirección web mediante meta refresh en HTML / HTML meta refresh to a web destination |
+| BRAND_SENDER | 25 | Marca en el nombre y dominio ajeno a la lista local / Brand display name with a domain outside the reference list |
+| BRAND_DOMAIN | 35 | Dominio que reproduce una marca o una variante cercana / Domain with a brand name or similar spelling |
+| GIFT_CODE | 60 | Comprar tarjetas regalo y compartir códigos / Buy gift cards and share codes |
+| PRIVATE_TRANSFER | 55 | Transferencia urgente con indicaciones de secreto / Urgent transfer with secrecy instructions |
+| INSECURE_ACCESS | 25 | Ruta de acceso reconocida sobre HTTP / Recognized sign-in path over HTTP |
+| CARD_REPLY | 60 | Petición de datos de tarjeta por correo / Request for card details by email |
 
 El motor 0.3.0 conserva los pesos de las trece reglas anteriores. Las reglas de texto buscan combinaciones en castellano e inglés y descartan negaciones frecuentes. La similitud con el remitente exige un enlace de acceso, el mismo sufijo y etiquetas de al menos seis caracteres ASCII. Admite una inserción, eliminación, sustitución o intercambio adyacente. Un servicio externo de inicio de sesión legítimo puede generar una señal. Los resultados antiguos conservan su versión original.
 
@@ -96,9 +116,9 @@ Una suma por regla, máximo 100. Bajo 0–24, medio 25–49, alto 50–79, crít
 
 Count each rule once, capped at 100. Low 0–24, medium 25–49, high 50–79, critical 80–100. This heuristic has no probability calibration. Set worker `BRANDS` to comma-separated domains. String similarity misses some homoglyphs. MSG is partial. RTF and complex embedded objects are omitted. See RFC 8601 above for trust boundaries. Signatures and DNS are not verified.
 
-La v3 revisa las alternativas MIME, HTML adjunto, mensajes adjuntos y códigos QR en imágenes compatibles. Reconoce también EML adjuntos como datos binarios y mensajes encapsulados en Base64. Cada mensaje adjunto se compara con su propio remitente. La autenticación corresponde al mensaje exterior. Un PDF identificado por firma, un archivo comprimido o una invitación de calendario pueden tener cobertura parcial. El motor no conoce las intenciones del remitente. Una plataforma legítima puede cambiar la dirección de respuesta.
+La v4 revisa las alternativas MIME, HTML adjunto, mensajes adjuntos y códigos QR en imágenes compatibles. Reconoce también EML adjuntos como datos binarios y mensajes encapsulados en Base64. Cada mensaje adjunto se compara con su propio remitente. La autenticación corresponde al mensaje exterior. Un PDF identificado por firma, un archivo comprimido o una invitación de calendario pueden tener cobertura parcial. El motor no conoce las intenciones del remitente. Una plataforma legítima puede cambiar la dirección de respuesta.
 
-Version 3 checks MIME alternatives, attached HTML, attached messages and QR codes in supported images. It also recognizes attached EML files with binary content types and Base64-encoded nested messages. Each attached email is compared with its own sender. Authentication refers to the outer message. Signature-identified PDFs, archives or calendar invitations may have partial coverage. Sender intent is unknown. A legitimate platform may change the reply address.
+Version 4 checks MIME alternatives, attached HTML, attached messages and QR codes in supported images. It also recognizes attached EML files with binary content types and Base64-encoded nested messages. Each attached email is compared with its own sender. Authentication refers to the outer message. Signature-identified PDFs, archives or calendar invitations may have partial coverage. Sender intent is unknown. A legitimate platform may change the reply address.
 
 ## Integraciones / Integrations
 
@@ -106,7 +126,7 @@ Ollama y n8n se han probado con dobles. En una red privada aislada, el operador 
 
 Ollama and n8n were tested with doubles. On a private isolated network the operator can set the api variables above for a preinstalled model on ollama or mount a secret of at least 32 bytes for n8n. The webhook receiver must check HMAC-SHA256 over raw bytes, a ±60 s window and a persistent unique ID. ReplayGuard is an in-memory example. No external service is enabled.
 
-VirusTotal e IA externa solo tienen contrato simulado. AbuseIPDB, URLhaus, PhishTank, Safe Browsing, OTX, RDAP y DNS no están disponibles. Requieren revisar divulgación, cuotas y condiciones antes de implementar transporte. VirusTotal and external AI have mock contracts only. The other listed providers are unavailable pending privacy, quota and terms review.
+La API solo admite los dos adaptadores locales indicados. No ofrece servicios externos de reputación. The API accepts only the two local adapters above. External reputation services are unavailable.
 
 ## Pruebas y copia / Tests and backup
 

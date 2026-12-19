@@ -105,7 +105,7 @@ def test_a02_a09_a10_a11(tmp_path, monkeypatch):
                 assert other.get(key).is_success == allowed
                 assert bool(other.get("analyses").json()["items"]) == allowed
                 assert bool(other.get("stats").json()["series"]) == allowed
-                for fmt in ["pdf", "json"]:
+                for fmt in ["pdf", "json", "csv"]:
                     assert (
                         other.get(key + "/report?format=" + fmt).is_success == allowed
                     )

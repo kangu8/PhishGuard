@@ -10,24 +10,13 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 names = (
-    "virustotal",
-    "abuseipdb",
-    "urlhaus",
-    "phishtank",
-    "safe_browsing",
-    "otx",
-    "rdap",
-    "dns",
     "ollama",
-    "external_ai",
     "n8n",
 )
 
 
 def preview(job, provider):
-    if provider == "virustotal":
-        return {"sha256": job["sha256"]}
-    if provider in ("ollama", "external_ai", "n8n"):
+    if provider in names:
         return {
             "score": job["score"],
             "ruleset": job["ruleset"],
@@ -72,12 +61,7 @@ def dispatch(provider, job, confirmed, adapters=None):
             return {"state": "unknown"}
         if not 200 <= status < 300:
             return {"state": "unavailable", "reason": "http"}
-        if provider == "virustotal":
-            count = response["data"]["attributes"]["last_analysis_stats"]["malicious"]
-            if type(count) is not int or count < 0:
-                raise ValueError
-            result = {"malicious": count}
-        elif provider == "n8n":
+        if provider == "n8n":
             result = {"event_id": payload["event_id"]}
         else:
             message = response["explanation"]

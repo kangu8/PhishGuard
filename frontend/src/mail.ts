@@ -74,6 +74,38 @@ export const en =
 export const t = (es: string, eng: string) => (en ? eng : es);
 document.documentElement.lang = t("es", "en");
 export const labels: Record<string, string> = {
+  BRAND_SENDER: t(
+    "La marca y el remitente no coinciden",
+    "Brand and sender mismatch",
+  ),
+  BRAND_DOMAIN: t("Dominio parecido al de una marca", "Brand-like domain"),
+  GIFT_CODE: t(
+    "Compra y envío de tarjetas regalo",
+    "Gift card purchase and code request",
+  ),
+  PRIVATE_TRANSFER: t(
+    "Transferencia urgente y confidencial",
+    "Urgent, confidential transfer",
+  ),
+  INSECURE_ACCESS: t("Inicio de sesión sin cifrar", "Unencrypted sign-in link"),
+  CARD_REPLY: t(
+    "Petición de datos de tarjeta por correo",
+    "Card details requested by email",
+  ),
+  "card details": t("Datos de tarjeta", "Card details"),
+  "gift cards + codes": t("Tarjetas regalo y códigos", "Gift cards and codes"),
+  "transfer + urgency + secrecy": t(
+    "Transferencia, urgencia y secreto",
+    "Transfer, urgency and secrecy",
+  ),
+  url_only: t("Solo estructura de la URL", "URL structure only"),
+  pdf_limited: t("PDF sin renderizar ni OCR", "PDF without rendering or OCR"),
+  pdf_error: t("No se pudo leer todo el PDF", "Incomplete PDF"),
+  pdf_encrypted: t("PDF cifrado", "Encrypted PDF"),
+  unreadable_pdf: t("PDF sin contenido legible", "Unreadable PDF"),
+  "PDF link": t("Enlace en PDF", "PDF link"),
+  "PDF text": t("Texto de PDF", "PDF text"),
+  "PDF QR": t("QR en PDF", "PDF QR"),
   unassessed: t("Sin evaluar", "Unassessed"),
   no_body: t("Sin cuerpo legible", "No readable message body"),
   low: t("Bajo", "Low"),

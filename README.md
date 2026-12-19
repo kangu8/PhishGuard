@@ -6,9 +6,11 @@
 
 PhishGuard analiza correos **EML** en tu equipo. Puedes leer el mensaje, comprobar a qué dominio apunta un botón y ver qué señales han elevado el riesgo. El procesador trabaja sin red y deja bloqueados los enlaces, las imágenes y los adjuntos.
 
-![Pantalla de inicio con el selector de archivos y cuatro ejemplos de correo](docs/assets/upload.png)
+![Pantalla de inicio con el selector de archivos y cinco ejemplos de correo](docs/assets/upload.png)
 
 ## Puesta en marcha
+
+[Guía paso a paso](docs/start.md) · [Demostración animada](docs/assets/demo.gif) · [Resultados de las pruebas](docs/validation.md)
 
 Necesitas Docker con Compose, contenedores Linux y el puerto 8080 libre. Extrae el [ZIP de la última versión](https://github.com/kangu8/PhishGuard/releases/latest) y abre una terminal en la carpeta que contiene `compose.yaml`.
 
@@ -16,9 +18,11 @@ Necesitas Docker con Compose, contenedores Linux y el puerto 8080 libre. Extrae 
 docker compose up -d --build --wait
 ```
 
-La primera compilación descarga dependencias y compila el lector de códigos QR. Cuando termine, abre [PhishGuard](http://127.0.0.1:8080/). Arrastra el archivo original o pulsa **Elegir correo**. El límite es de 10 MiB. También puedes empezar con cualquiera de los cuatro ejemplos, sin crear una cuenta.
+La primera compilación descarga dependencias y compila el lector de códigos QR. Cuando termine, abre [PhishGuard](http://127.0.0.1:8080/). Pulsa **Elegir archivos** para analizar hasta ocho archivos. El límite es de 10 MiB por EML o MSG y de 5 MiB por PDF. También puedes empezar con cualquiera de los cinco ejemplos, sin crear una cuenta.
 
-Para actualizar desde la 0.2.0, haz una copia del volumen y conserva el nombre del proyecto de Compose. Los análisis guardados mantienen su puntuación. Si quieres aplicar las reglas nuevas, vuelve a cargar el original.
+Si solo tienes un enlace, pulsa **Analizar URL**. El motor revisa la dirección sin abrirla. Los PDF se examinan de forma parcial, incluyendo enlaces y códigos QR en imágenes compatibles. Desde **Historial** puedes consultar estadísticas de 7 o 30 días.
+
+Para actualizar desde la 0.3.0, haz una copia del volumen y conserva el nombre del proyecto de Compose. Los análisis guardados mantienen su puntuación. Si quieres aplicar las reglas nuevas, vuelve a cargar el original.
 
 ## Cómo interpretar un resultado
 
@@ -28,7 +32,7 @@ Este correo de prueba anuncia una suspensión y pide verificar la cuenta. Al pul
 
 El acceso en otro dominio suma **30 puntos** y el aviso de suspensión añade **25**. Con **55 de 100**, el riesgo es alto. Un servicio de acceso externo también puede ser legítimo. Comprueba el aviso desde la aplicación que usas habitualmente.
 
-Cada una de las [21 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es ilegible y faltan señales, verás **Sin evaluar**. Un resultado de cero tampoco garantiza que el mensaje sea legítimo.
+Cada una de las [27 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es ilegible y faltan señales, verás **Sin evaluar**. Un resultado de cero tampoco garantiza que el mensaje sea legítimo.
 
 ## Privacidad e historial
 
@@ -40,15 +44,16 @@ Cada una de las [21 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es
 
 El historial pertenece al perfil del navegador. Quien tenga acceso a ese perfil puede consultarlo. Si borras la cookie, perderás el acceso. Mantén el servicio en `127.0.0.1` y revisa los PDF y JSON antes de compartirlos. Las integraciones opcionales están desactivadas por defecto.
 
-## Tres casos para probar
+## Cuatro casos para probar
 
 | Correo | Puntos | Qué mirar |
 | --- | ---: | --- |
 | Confirmación de reserva | 0 | El calendario adjunto limita la cobertura. |
 | [03-link.eml](tests/fixtures/synthetic/03-link.eml) | 50 | La etiqueta y el destino del enlace difieren (+35). La respuesta va a otro dominio (+15). |
+| Cuenta suspendida | 55 | Un enlace de acceso externo (+30) coincide con un aviso de suspensión (+25). |
 | Acta del comité de revisión | 95 | El adjunto HTML contiene un campo de contraseña (+55). El nombre del remitente muestra otra dirección (+25) y cambia el dominio de respuesta (+15). |
 
-En **Autenticación**, un `pass` indica lo que declara la cabecera importada. PhishGuard no puede confirmar quién la añadió. Desde el detalle puedes descargar [un informe como este](docs/assets/demo.pdf) o exportar los datos en JSON.
+En **Autenticación**, un `pass` indica lo que declara la cabecera importada. PhishGuard no puede confirmar quién la añadió. Desde el detalle puedes descargar [un informe como este](docs/assets/demo.pdf) o exportar los datos en JSON. El CSV reúne los dominios e IP neutralizados y los hashes de los adjuntos.
 
 [Vista del correo](docs/assets/detail.png) · [Historial](docs/assets/history.png) · [Móvil](docs/assets/wrapped-390.png) · [Pruebas y capturas](docs/validation.md)
 

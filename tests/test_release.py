@@ -78,7 +78,7 @@ def test_examples_and_documented_weights():
     expected = json.loads((fixture_dir / "expected.json").read_bytes())
     assert expected["ruleset"] == VERSION
     files = {case["file"] for case in expected["cases"]}
-    assert len(files) == 7
+    assert len(files) == 8
     assert set(EXAMPLES.values()) < files
     dockerfile = (ROOT / "Dockerfile").read_text("utf8")
     assert set(

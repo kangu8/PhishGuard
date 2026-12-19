@@ -20,6 +20,7 @@ CMD ["python","-m","processor.worker"]
 FROM runtime AS api
 COPY pyproject.toml ./
 COPY backend/ backend/
+COPY tests/fixtures/synthetic/08-account.eml tests/fixtures/synthetic/
 COPY tests/fixtures/synthetic/04-form.eml tests/fixtures/synthetic/05-filename.eml tests/fixtures/synthetic/06-calendar.eml tests/fixtures/synthetic/07-qr.eml tests/fixtures/synthetic/
 CMD ["python","-m","uvicorn","backend.main:app","--host","0.0.0.0","--no-access-log"]
 FROM node:24-alpine AS build

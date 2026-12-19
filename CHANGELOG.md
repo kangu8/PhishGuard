@@ -1,5 +1,12 @@
 # Cambios / Changes
 
+## 0.4.0 · En desarrollo / Unreleased
+
+- Seis reglas nuevas para detectar indicios de suplantación, peticiones de dinero y datos de tarjeta o accesos sin cifrar. El lector resalta las señales y compara dominios.
+- Análisis local de URL y PDF, lotes de hasta ocho archivos, exportación CSV y estadísticas de 7 o 30 días. Nuevo ejemplo «Cuenta suspendida». Se retiran los adaptadores sin transporte.
+- Six new rules flag signs of impersonation, financial requests, requests for card details and unencrypted sign-ins. The reader highlights findings and compares domains.
+- Offline URL and PDF checks, batches of up to eight files, CSV export and 7 or 30 day statistics. New “Account suspended” example. Removed adapters without a transport implementation.
+
 ## v0.3.0 · 2026-12-19
 
 ### Castellano

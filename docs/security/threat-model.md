@@ -21,4 +21,8 @@ La lupa muestra el host declarado por un enlace web como texto inerte. El nombre
 
 The magnifying glass displays the web link's declared host as inert text. It may contain identifying subdomains. The inspector cannot determine the end of a redirect chain. An unassessed result indicates insufficient data to estimate risk.
 
+El analizador de PDF lee texto, enlaces declarados y códigos QR en imágenes compatibles. No ejecuta acciones del documento ni aplica OCR. Puede pasar por alto instrucciones en imágenes o páginas fuera del límite. Las URL se envían en el cuerpo de la petición local. El CSV omite rutas y parámetros, neutraliza los dominios y protege las celdas que podrían interpretarse como fórmulas. Revisa los subdominios y hashes antes de compartirlo.
+
+The PDF analyzer reads text, declared links and QR codes in supported images. It does not execute document actions or perform OCR. It may miss instructions in images or pages beyond the limit. URLs travel in the local request body. CSV exports omit paths and query strings, defang domains and escape potential spreadsheet formulas. Review subdomains and hashes before sharing.
+
 [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) · [Pruebas / Tests](../../tests)

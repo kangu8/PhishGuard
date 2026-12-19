@@ -1,10 +1,41 @@
+import csv
 import textwrap
 from datetime import UTC, datetime
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from reportlab.pdfgen.canvas import Canvas
 
 from backend.guidance import explanations
+
+
+def indicators_csv(data):
+    out = StringIO(newline="")
+    writer = csv.writer(out, quoting=csv.QUOTE_ALL)
+    writer.writerow(["type", "source", "value"])
+    entries = [
+        (
+            "ip"
+            if "[:]" in i["value"] or i["value"].replace("[.]", "").isdigit()
+            else "domain",
+            i["source"],
+            i["value"],
+        )
+        for i in data["indicators"]
+    ]
+    entries.extend(
+        ("sha256", "attachment", item["sha256"]) for item in data["attachments"]
+    )
+    for row in dict.fromkeys(entries):
+        writer.writerow(
+            [
+                "'" + s
+                if s.lstrip().startswith(("=", "+", "-", "@"))
+                or s.startswith(("\t", "\r", "\n"))
+                else s
+                for s in row
+            ]
+        )
+    return out.getvalue()
 
 
 def describe(data, english):
@@ -20,6 +51,12 @@ def describe(data, english):
             "Declared authentication, unverified",
         ),
         "recommendation": tr(
+            "Análisis local parcial. Comprueba el origen antes de continuar.",
+            "Partial offline scan. Verify the source before proceeding.",
+        )
+        if data.get("format") in ("url", "pdf")
+        or "unreadable_pdf" in data.get("coverage", [])
+        else tr(
             "Falta el cuerpo legible del correo. Comprueba el mensaje por otro canal.",
             "The email has no readable body. Check the message through another channel.",
         )
@@ -109,6 +146,23 @@ def pdf(data, english):
             y -= step
 
     def localized(code):
+        if code in (
+            "url_only",
+            "pdf_limited",
+            "pdf_error",
+            "pdf_encrypted",
+            "unreadable_pdf",
+        ):
+            return {
+                "url_only": ("solo estructura de URL", "URL structure only"),
+                "pdf_limited": (
+                    "PDF sin renderizar ni OCR",
+                    "PDF without rendering or OCR",
+                ),
+                "pdf_error": ("PDF incompleto", "incomplete PDF"),
+                "pdf_encrypted": ("PDF cifrado", "encrypted PDF"),
+                "unreadable_pdf": ("PDF sin contenido legible", "unreadable PDF"),
+            }[code][int(english)]
         if code == "no_body":
             return "no readable message body" if english else "sin cuerpo legible"
         if code == "forwarded":
@@ -122,6 +176,11 @@ def pdf(data, english):
         return {
             "low": "bajo",
             "bank details": "Datos bancarios",
+            "card details": "Datos de tarjeta",
+            "transfer + urgency + secrecy": "Transferencia urgente y confidencial",
+            "gift cards + codes": "Tarjetas regalo y códigos",
+            "PDF link": "Enlace en PDF",
+            "PDF text": "Texto de PDF",
             "password": "Contraseña",
             "credentials": "Credenciales",
             "Embedded URL": "Destino incluido",
@@ -184,8 +243,9 @@ def pdf(data, english):
         for value in f["evidence"]:
             line(localized(value))
         y -= 5
-    line(labels["auth"], True, keep=16)
-    line(", ".join(data["authentication"]) or "-")
+    if data.get("format") not in ("pdf", "url"):
+        line(labels["auth"], True, keep=16)
+        line(", ".join(data["authentication"]) or "-")
     line(labels["indicators"], True, keep=16)
     for i in data["indicators"]:
         line(localized(i["source"]) + "   " + i["value"])

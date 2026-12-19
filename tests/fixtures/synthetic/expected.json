@@ -1,6 +1,13 @@
 {
-  "ruleset": "v3",
+  "ruleset": "v4",
   "cases": [
+    {
+      "file": "08-account.eml",
+      "score": 55,
+      "level": "high",
+      "rule_ids": ["ACCOUNT_THREAT", "EXTERNAL_ACCOUNT"],
+      "spf_verified": false
+    },
     {
       "file": "01-control.eml",
       "score": 0,

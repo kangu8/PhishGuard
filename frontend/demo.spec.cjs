@@ -41,13 +41,11 @@ test("scan an imported multipart EML with a wrapped destination", async ({
     "",
   ].join("\r\n");
   await page.goto(origin);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "laboratorio.eml",
-      mimeType: "message/rfc822",
-      buffer: Buffer.from(message),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "laboratorio.eml",
+    mimeType: "message/rfc822",
+    buffer: Buffer.from(message),
+  });
   await expect(page.locator(".score strong")).toHaveText("55/100", {
     timeout: 35000,
   });
@@ -86,7 +84,7 @@ test("scan an imported multipart EML with a wrapped destination", async ({
   await page.getByText("JSON", { exact: true }).click();
   const bytes = require("fs").readFileSync(await (await download).path());
   const data = JSON.parse(bytes);
-  expect(data.ruleset).toBe("v3");
+  expect(data.ruleset).toBe("v4");
   expect(data.score).toBe(55);
   expect(data.labels.rules.EXTERNAL_ACCOUNT).toContain("proveedor");
   expect(bytes.toString()).not.toContain("private");
@@ -146,7 +144,7 @@ test("synthetic workflow", async ({ page }, testInfo) => {
 
   await expect(page.locator("input[type=password]")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Elegir correo" }),
+    page.getByRole("button", { name: "Elegir archivos" }),
   ).toBeVisible();
   await shot("upload");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -396,7 +394,7 @@ test("synthetic workflow", async ({ page }, testInfo) => {
     buffer: Buffer.from("Synthetic invalid mail"),
   });
   await expect(
-    page.getByRole("heading", { name: "Unable to read email" }),
+    page.getByRole("heading", { name: "Unable to complete scan" }),
   ).toBeVisible({ timeout: 35000 });
   await expect(page.locator(".score")).toHaveCount(0);
   await button("Delete analysis");
@@ -532,4 +530,131 @@ test("recover a disconnected scan and expire the reading pane", async ({
   await page.getByRole("button", { name: "Eliminar análisis" }).click();
   await page.getByRole("button", { name: "Eliminar", exact: true }).click();
   await expect(page.locator(".placeholder")).toBeVisible();
+});
+test("URL privacy, CSV, batch and statistics", async ({ page }, info) => {
+  test.setTimeout(150000);
+  const origin = "http://127.0.0.1:8080";
+  const issues = [];
+  page.on("pageerror", (err) => issues.push(err.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") issues.push(m.text().slice(0, 90));
+  });
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin)
+      return route.continue();
+    issues.push("network");
+    return route.abort();
+  });
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  async function shot(name) {
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    await page.screenshot({
+      path: process.env.PG_CONTAINER
+        ? "/work/docs/assets/" + name + ".png"
+        : info.outputPath(name + ".png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+  }
+  await page.goto(origin);
+  await button("Analizar URL");
+  await shot("url-input");
+  await page
+    .getByLabel("URL", { exact: true })
+    .fill("http://paypal.example/login?private=1");
+  await button("Analizar");
+  await expect(page.locator(".score strong")).toHaveText("60/100", {
+    timeout: 35000,
+  });
+  expect(page.url()).not.toContain("private");
+  await expect(page.locator("body")).not.toContainText("private");
+  await expect(page.locator(".difference mark").last()).toContainText(
+    "example",
+  );
+  await expect(page.locator(".tabs")).not.toContainText("Autenticación");
+  const download = page.waitForEvent("download");
+  await page.getByText("CSV", { exact: true }).click();
+  const csv = require("fs").readFileSync(await (await download).path(), "utf8");
+  expect(csv).toContain("paypal[.]example");
+  expect(csv).not.toContain("private");
+  await shot("url-result");
+  await page.getByRole("link", { name: "Nuevo análisis" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".sample").last().click();
+  await expect(page.locator(".score strong")).toHaveText("55/100", {
+    timeout: 35000,
+  });
+  await expect(page.locator(".mail-link.flagged")).toBeVisible();
+  await page.locator(".mail-link.flagged").click();
+  await shot("example-mobile");
+  await page.locator(".brand").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([
+      "../tests/fixtures/synthetic/01-control.eml",
+      "../tests/fixtures/synthetic/08-account.eml",
+      "../docs/assets/demo-en.pdf",
+    ]);
+  await expect(page.locator(".batch a")).toHaveCount(3, { timeout: 35000 });
+  await expect(page.locator(".batch li").nth(1)).toContainText("55/100", {
+    timeout: 35000,
+  });
+  await expect(page.locator(".batch li").last()).toContainText("/100", {
+    timeout: 35000,
+  });
+  await shot("batch-mobile");
+  await page.locator(".batch a").last().click();
+  await expect(page.locator(".partial-note")).toContainText("PDF");
+  await expect(page.locator(".preview-expired")).toHaveCount(0);
+  await shot("pdf-mobile");
+  await page.getByRole("link", { name: "Historial", exact: true }).click();
+  await page.locator(".statistics summary").click();
+  await expect(page.locator(".stats-grid")).toContainText(
+    "Análisis por día · 5",
+  );
+  await page.getByLabel("Período").selectOption("30");
+  await expect(page.locator(".daily span")).toHaveCount(30);
+  await shot("stats-mobile");
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await shot("statistics");
+  await page.getByLabel("Formato").selectOption("url");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await page.locator(".brand").click();
+  await page.locator("input[type=file]").setInputFiles([
+    {
+      name: "unsupported.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Test"),
+    },
+    {
+      name: "training.eml",
+      mimeType: "message/rfc822",
+      buffer: Buffer.from(
+        "Subject: Synthetic test\r\nFrom: Lab <lab@demo.example>\r\n\r\n[test] Send your password.",
+      ),
+    },
+  ]);
+  await expect(page.locator(".batch-error")).toContainText(".eml");
+  await expect(page.locator(".batch a")).toContainText("60/100", {
+    timeout: 35000,
+  });
+  await page.locator(".batch a").click();
+  await expect(page.locator(".mail-body mark")).toHaveText("password");
+  await page.locator(".brand").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(
+      Array.from({ length: 9 }, (_, i) => ({
+        name: i + ".eml",
+        mimeType: "message/rfc822",
+        buffer: Buffer.from("Test"),
+      })),
+    );
+  await expect(page.getByRole("alert")).toContainText("8");
+  expect(issues).toEqual([]);
 });

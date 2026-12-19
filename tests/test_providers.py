@@ -11,7 +11,7 @@ job = {
 }
 
 
-@pytest.mark.parametrize("provider", ["virustotal", "ollama", "external_ai", "n8n"])
+@pytest.mark.parametrize("provider", ["ollama", "n8n"])
 def test_a12_a13(provider):
     calls = []
 
@@ -34,7 +34,6 @@ def test_a12_a13(provider):
         assert dispatch(provider, job, data, adapters)["reason"] == "format"
     response = {
         "explanation": "Review sender",
-        "data": {"attributes": {"last_analysis_stats": {"malicious": 2}}},
     }
     assert dispatch(provider, job, data, adapters)["state"] == "checked"
     if provider == "n8n":

@@ -65,7 +65,7 @@ class Result(BaseModel):
 
 def clear(key):
     preview.forget(key)
-    for suffix in ("raw", "eml", "msg", "json", "part"):
+    for suffix in ("raw", "eml", "msg", "pdf", "url", "json", "part"):
         (exchange / (key + "." + suffix)).unlink(missing_ok=True)
 
 

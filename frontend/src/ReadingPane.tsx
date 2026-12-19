@@ -1,5 +1,7 @@
 import {
   useId,
+  createContext,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,7 +18,8 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { t, type MailPreview } from "./mail";
+import { t, labels, type Job, type MailPreview } from "./mail";
+const Findings = createContext<Job["findings"]>([]);
 
 function sentAt(value: string) {
   const time = new Date(value);
@@ -42,11 +45,34 @@ function InspectTarget({
 }) {
   const [shown, show] = useState(false);
   const id = useId();
+  const host = embedded || target;
+  const matching = useContext(Findings).filter(
+    (f) =>
+      ![
+        "Attached email",
+        "HTML attachment",
+        "From",
+        "Reply-To",
+        "PDF text",
+        "PDF link",
+        "PDF QR",
+        "QR",
+      ].includes(f.source) &&
+      f.evidence.some((e) => {
+        const domain =
+          e.split(" → ").at(-1)?.split(" / ")[0].replace("[…]@", "") || "";
+        return domain === host || host.endsWith("[.]" + domain);
+      }),
+  );
+  const warning = matching
+    .map((f) => labels[f.rule_id])
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       <button
         type="button"
-        className="mail-link"
+        className={"mail-link" + (warning ? " flagged" : "")}
         aria-expanded={shown}
         aria-controls={id}
         title={t(
@@ -62,6 +88,7 @@ function InspectTarget({
         <Search aria-hidden="true" />
         <span className="sr-only">
           {t(" · Ver destino", " · Inspect destination")}
+          {warning ? " · " + warning : ""}
         </span>
       </button>
       <span role="status" id={id} dir="ltr">
@@ -72,6 +99,7 @@ function InspectTarget({
               ? t("Intermediario", "Wrapper")
               : t("Destino", "Destination")}
             <bdi>{target}</bdi>
+            {warning && <span className="link-reason">{warning}</span>}
             {embedded && (
               <span className="mail-embedded">
                 {t("Destino incluido", "Embedded destination")}{" "}
@@ -98,14 +126,44 @@ function MessageBody({
   message: MailPreview;
   plain: boolean;
 }) {
+  const findings = useContext(Findings);
+  const source = plain || !message.parts.length ? "text/plain" : "HTML";
+  const contextual = findings.some(
+    (f) =>
+      f.source === source &&
+      [
+        "SECRET_REPLY",
+        "CARD_REPLY",
+        "PAYMENT_CHANGE",
+        "PRIVATE_TRANSFER",
+        "GIFT_CODE",
+      ].includes(f.rule_id),
+  );
+  function emphasis(text: string) {
+    if (!contextual) return text;
+    return text
+      .split(
+        /\b(contraseñas?|passwords?|pin|cvv|otp|c[oó]digos?|codes?|datos de tarjeta|card details|iban|bank details|cuenta bancaria|transferencia|wire funds|gift cards?|tarjetas? (?:de )?regalo|confidencial|confidential)\b/iu,
+      )
+      .map((part, i) =>
+        i % 2 ? (
+          <mark className="flagged" key={i}>
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      );
+  }
   if (plain || !message.parts.length) {
     return (
       <p className="mail-plain">
-        {message.plain ||
-          t(
-            "Este correo no tiene texto visible.",
-            "There is no visible text in this message.",
-          )}
+        {message.plain
+          ? emphasis(message.plain)
+          : t(
+              "Este correo no tiene texto visible.",
+              "There is no visible text in this message.",
+            )}
       </p>
     );
   }
@@ -146,9 +204,9 @@ function MessageBody({
               </span>
             );
           case "bold":
-            return <strong key={i}>{text}</strong>;
+            return <strong key={i}>{emphasis(text)}</strong>;
           case "italic":
-            return <em key={i}>{text}</em>;
+            return <em key={i}>{emphasis(text)}</em>;
           case "heading":
             return (
               <strong key={i} className="mail-heading">
@@ -168,7 +226,7 @@ function MessageBody({
               </span>
             );
           default:
-            return <span key={i}>{text}</span>;
+            return <span key={i}>{emphasis(text)}</span>;
         }
       })}
     </>
@@ -245,10 +303,16 @@ function ScrollableBody({
 export function ReadingPane({
   message,
   format,
+  findings,
 }: {
   message: MailPreview;
   format: string;
+  findings: Job["findings"];
 }) {
+  const fromRisk = findings.some(
+    (f) => f.source === "From" || f.source === "Reply-To",
+  );
+  const subjectRisk = findings.some((f) => f.source === "Subject");
   const [open, toggle] = useState(true);
   const [plain, showPlain] = useState(false);
   const [expanded, expand] = useState(false);
@@ -282,12 +346,14 @@ export function ReadingPane({
         id="reading"
       >
         <div className="mail-subject">
-          <h1 dir="auto">{message.subject || t("Sin asunto", "No subject")}</h1>
+          <h1 dir="auto" className={subjectRisk ? "flagged" : undefined}>
+            {message.subject || t("Sin asunto", "No subject")}
+          </h1>
           <span>{format.toUpperCase()}</span>
         </div>
         {open && (
           <>
-            <div className="mail-from">
+            <div className={"mail-from" + (fromRisk ? " flagged-from" : "")}>
               <span className="mail-avatar" aria-hidden="true">
                 {Array.from(name)[0].toLocaleUpperCase()}
               </span>
@@ -344,11 +410,13 @@ export function ReadingPane({
                   </div>
                 )}
               </dl>
-              <ScrollableBody
-                key={String(plain)}
-                message={message}
-                plain={plain}
-              />
+              <Findings.Provider value={findings}>
+                <ScrollableBody
+                  key={String(plain)}
+                  message={message}
+                  plain={plain}
+                />
+              </Findings.Provider>
               {message.files.length > 0 && (
                 <div className="mail-files">
                   <span>

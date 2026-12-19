@@ -6,6 +6,7 @@ from ipaddress import ip_address
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from processor.context import INVISIBLE, WARNING, WEB_TEXT
+from processor.identity import access_transport, inspect_brand
 
 ACTIVE_EXTENSIONS = frozenset(
     [
@@ -128,6 +129,9 @@ def inspect_target(value, source, senders, domain, observe, hit):
     if not target:
         return ""
     safe = observe(target, source)
+    if address is None:
+        inspect_brand(host, target, source, hit)
+    access_transport(value, safe, source, hit)
     if userinfo:
         hit("USERINFO_LINK", source, "[…]@" + safe)
     if address is not None:

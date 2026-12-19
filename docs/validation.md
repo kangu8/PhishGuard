@@ -2,15 +2,16 @@
 
 | Prueba / Check | Evidencia / Evidence |
 | --- | --- |
-| Python 3.12 | `uv run python -m pytest -q` · 117 pruebas / tests |
+| Python 3.12 | `uv run python -m pytest -q` · 141 pruebas / tests |
 | Lint | `uv run ruff check backend processor tests scoring.py` |
 | Navegación / Navigation | `node --test frontend/unit.mjs` · Node 24 |
 | TypeScript + Vite | `npm --prefix frontend run build` |
 | Playwright | [Recorrido / Workflow](../frontend/demo.spec.cjs) · [Inicio / Startup](../frontend/startup.spec.cjs) |
-| v3 · Enlace reescrito / Rewritten link | [Escritorio / Desktop](assets/wrapped-1440.png) · [Móvil / Mobile](assets/wrapped-390.png) |
+| v4 · Enlace reescrito / Rewritten link | [Escritorio / Desktop](assets/wrapped-1440.png) · [Móvil / Mobile](assets/wrapped-390.png) |
+| v4 · URL, PDF, lotes y estadísticas / URL, PDF, batch and statistics | [URL](assets/url-result.png) · [PDF](assets/pdf-mobile.png) · [Lote / Batch](assets/batch-mobile.png) · [Estadísticas / Statistics](assets/statistics.png) |
 | 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [English](assets/detail-en.png) · [Cobertura parcial / Partial coverage](assets/partial.png) · [Enlace / Link](assets/overview.png) · [Imagen bloqueada / Blocked image](assets/qr-reader.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
-| 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
+| 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) · [Estadísticas / Statistics](assets/stats-mobile.png) |
 | 320 × 700 | [Mensaje largo / Long message](assets/long-message.png) · [Sin evaluar / Unassessed](assets/unassessed.png) |
 | 200% CSS | [Zoom](assets/zoom.png) · [PDF ES](assets/demo.pdf) · [PDF EN](assets/demo-en.pdf) |
 | 720 × 450 | [Vista compacta / Compact view](assets/compact.png) |
@@ -21,9 +22,26 @@
 
 ## Casos sintéticos / Synthetic cases
 
-Las capturas y los PDF se obtuvieron con la versión 0.3.0. El [recorrido animado](assets/demo.gif) corresponde a la 0.2.0. Una prueba de compatibilidad comprueba que al consultar un análisis v2 o exportarlo a JSON se conserva el resultado original.
+Las capturas, los PDF y el [recorrido animado](assets/demo.gif) corresponden a la versión 0.4.0. Una prueba de compatibilidad comprueba que al consultar un análisis v2 o exportarlo a JSON se conserva el resultado original.
 
-The screenshots and PDFs were captured with version 0.3.0. The [animated walkthrough](assets/demo.gif) shows version 0.2.0. A compatibility test checks that reading a saved v2 analysis or exporting it to JSON preserves the original result.
+The screenshots, PDFs and [animated walkthrough](assets/demo.gif) show version 0.4.0. A compatibility test checks that reading a saved v2 analysis or exporting it to JSON preserves the original result.
+
+### Comparación sintética / Synthetic comparison
+
+Desde la raíz, ejecuta `uv run python -m pytest -q tests/test_analysis_v4.py`. Para imprimir los recuentos en PowerShell usa `$env:PYTHONPATH="." ; uv run python tests/benchmark.py`. En Linux y macOS usa `PYTHONPATH=. uv run python tests/benchmark.py`.
+
+Run the above commands from the project root. The [evaluation script](../tests/benchmark.py) uses a fixed threshold of 50 points. Positive means a high or critical result. Each set contains equal numbers of positive and negative scenarios.
+
+| Conjunto / Set | Versión | Aciertos de riesgo / TP | Controles correctos / TN | Falsas alarmas / FP | Omisiones / FN |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Desarrollo / Development | v3 | 7 | 15 | 0 | 8 |
+| Desarrollo / Development | v4 | 15 | 15 | 0 | 0 |
+| Validación / Validation | v3 | 1 | 9 | 1 | 9 |
+| Validación / Validation | v4 | 7 | 9 | 1 | 3 |
+
+El umbral de riesgo alto es 50. Los 30 casos de desarrollo ayudaron a ajustar las reglas. Otros 20 se redactaron después y se ejecutaron contra los dos motores. En ellos v4 omitió tres casos, entre ellos un cambio de pago indirecto y un enlace cuya etiqueta discrepaba del destino pero solo sumó 35 puntos. Ambos motores marcaron un acceso externo legítimo al caducar la contraseña. La comparación es interna y sintética. No estima el rendimiento en buzones reales.
+
+The 30 development cases informed the rules. Another 20 were written afterwards and evaluated with both engines. In the latter group v4 missed three cases, including an indirect payment change and a link mismatch worth only 35 points. Both versions flagged a legitimate external sign-in after password expiry. This internal synthetic comparison does not estimate real-world performance.
 
 La [batería de contexto EML](../tests/test_mail_context.py) genera mensajes en memoria y utiliza el mismo analizador que la carga de archivos. Comprueba HTML de tablas, MIME anidado, codificaciones, enlaces reescritos, solicitudes sensibles, cambios de pago, avisos legítimos, privacidad y límites. Las conexiones y consultas DNS se bloquean durante las pruebas. Las expectativas fijan la combinación de reglas y la puntuación.
 
@@ -40,6 +58,7 @@ The [EML context suite](../tests/test_mail_context.py) generates messages in mem
 | 05-filename | 55 | Texto inerte con doble extensión / Inert text with a double extension |
 | 06-calendar | 0 | Control de calendario con cobertura parcial / Calendar control with partial coverage |
 | 07-qr | 50 | QR, etiqueta y dominio / QR, label and domain |
+| 08-account | 55 | Acceso externo y suspensión / External sign-in and suspension |
 
 Las [pruebas del lector](../tests/test_preview.py) cubren dominios internacionales, direcciones IPv6, imágenes con enlaces y redacción de parámetros. Los [casos de cobertura](../tests/test_direct.py) incluyen mensajes vacíos, cifrados y de texto oculto. Los resultados sintéticos no miden la precisión sobre correo real.
 

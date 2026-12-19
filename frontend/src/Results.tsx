@@ -10,6 +10,7 @@ import {
   Download,
   FileText,
   Mail,
+  Link2,
   Plus,
   Search,
   AlertTriangle,
@@ -19,6 +20,7 @@ import { api, problem } from "./client";
 import { type Job, labels, base, t } from "./mail";
 import { DeleteAnalysis } from "./DeleteAnalysis";
 import { ReadingPane } from "./ReadingPane";
+import { Comparison, riskNote, Statistics } from "./Insights";
 
 const date = (v: number) =>
   new Date(v * 1000).toLocaleString(document.documentElement.lang, {
@@ -123,6 +125,7 @@ export function HistoryList({
           "Only in this browser. Clearing cookies removes access to this history.",
         )}
       </p>
+      <Statistics refresh={refresh} />
       <div className="filters">
         <label className="search">
           <Search />
@@ -138,7 +141,7 @@ export function HistoryList({
           [
             ["level", t("Riesgo", "Risk"), levelNames],
             ["status", t("Estado", "Status"), states],
-            ["format", t("Formato", "Format"), ["eml", "msg"]],
+            ["format", t("Formato", "Format"), ["eml", "msg", "pdf", "url"]],
           ] as const
         ).map(([key, title, values]) => (
           <select
@@ -230,19 +233,25 @@ export function HistoryList({
           </h2>
           {!Object.keys(filters).length && (
             <a href="#0">
-              {t("Elegir correo", "Choose email")} <ArrowRight />
+              {t("Elegir archivos", "Choose files")} <ArrowRight />
             </a>
           )}
         </div>
       ) : (
         rows.map((r) => (
           <a key={r.id} href={"#" + r.id} className="row">
-            <Mail />
+            {r.format === "url" ? (
+              <Link2 />
+            ) : r.format === "pdf" ? (
+              <FileText />
+            ) : (
+              <Mail />
+            )}
             <span>
               <b>
                 {r.subject ||
                   (r.status === "failed"
-                    ? t("Correo ilegible", "Unreadable email")
+                    ? t("Análisis fallido", "Failed scan")
                     : !r.level
                       ? labels[r.status]
                       : t("Sin asunto", "No subject"))}
@@ -359,7 +368,7 @@ function Optional({ job }: { job: Job }) {
                     " · " +
                     (r.state === "checked"
                       ? r.ai_explanation
-                        ? "IA · " + r.ai_explanation
+                        ? t("IA · ", "AI · ") + r.ai_explanation
                         : r.event_id
                       : t("Sin resultado", "No result")),
                 );
@@ -384,55 +393,56 @@ export function Details({ job }: { job: Job }) {
   );
   const sender = domains.find((i) => i.source === "From")?.value;
   const high = Number(job.score) >= 50;
-  const signals = new Set(job.findings.map((f) => f.rule_id));
+  const mail = ["eml", "msg"].includes(job.format);
   const tabs = [
     t("Señales", "Findings"),
     t("Dominios e IP", "Domains & IPs"),
     t("Adjuntos y QR", "Files & QR"),
     t("Autenticación", "Authentication"),
-  ];
+  ].slice(0, mail ? 4 : job.format === "pdf" ? 3 : 2);
   const instructions =
-    job.score == null
+    riskNote(job) ||
+    (job.score == null
       ? t(
           "No hay suficiente contenido para estimar el riesgo. Comprueba el mensaje por otro canal.",
           "There is too little content to assess risk. Check the message through another channel.",
         )
-      : signals.has("SECRET_REPLY")
+      : high
         ? t(
-            "No compartas contraseñas ni códigos. Comprueba la solicitud desde la aplicación oficial.",
-            "Do not share passwords or codes. Check the request through the official app.",
+            "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
+            "Avoid links and attachments. Verify the message with the sender through another channel.",
           )
-        : signals.has("PAYMENT_CHANGE")
+        : job.score
           ? t(
-              "Pausa el pago y confirma los datos bancarios por un teléfono que ya conocías.",
-              "Pause the payment and verify the bank details using a known phone number.",
+              "Comprueba los datos del remitente antes de responder.",
+              "Check the sender’s details before replying.",
             )
-          : high
-            ? t(
-                "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
-                "Avoid links and attachments. Verify the message with the sender through another channel.",
-              )
-            : job.score
-              ? t(
-                  "Comprueba los datos del remitente antes de responder.",
-                  "Check the sender’s details before replying.",
-                )
-              : t(
-                  "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
-                  "No scoring signals found. The message could still be fraudulent.",
-                );
+          : t(
+              "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
+              "No scoring signals found. The message could still be fraudulent.",
+            ));
   return (
     <>
       <div className="actions">
         <a href="#0">
           <ArrowLeft />
-          {t("Analizar otro correo", "Scan another email")}
+          {mail
+            ? t("Analizar otro correo", "Scan another email")
+            : t("Nuevo análisis", "New scan")}
         </a>
         <div>
-          {["json", "pdf"].map((f) => (
+          {["json", "pdf", "csv"].map((f) => (
             <a
               key={f}
               className="export"
+              title={
+                f === "csv"
+                  ? t(
+                      "Indicadores de compromiso (IOC)",
+                      "Indicators of compromise (IOC)",
+                    )
+                  : undefined
+              }
               href={
                 base +
                 "analyses/" +
@@ -484,7 +494,7 @@ export function Details({ job }: { job: Job }) {
               </span>
             </div>
           )}
-          {job.preview === null && (
+          {mail && job.preview === null && (
             <p className="preview-expired">
               {t(
                 "La vista temporal no está disponible. Vuelve a cargar el correo para leerlo.",
@@ -494,7 +504,11 @@ export function Details({ job }: { job: Job }) {
           )}
         </div>
         {job.preview && (
-          <ReadingPane message={job.preview} format={job.format} />
+          <ReadingPane
+            message={job.preview}
+            format={job.format}
+            findings={job.findings}
+          />
         )}
       </section>
       <div className="report">
@@ -508,7 +522,7 @@ export function Details({ job }: { job: Job }) {
           </div>
           {tab === 0 && (
             <>
-              {job.score == null ? (
+              {job.score == null && mail && job.coverage.includes("no_body") ? (
                 <p>
                   {t(
                     "Guarda el original en formato EML con el cuerpo del mensaje y vuelve a analizarlo. PhishGuard no descifra correos.",
@@ -516,6 +530,7 @@ export function Details({ job }: { job: Job }) {
                   )}
                 </p>
               ) : (
+                mail &&
                 job.findings.length === 0 && (
                   <p>
                     {t(
@@ -540,10 +555,23 @@ export function Details({ job }: { job: Job }) {
                       <p className="reason">{job.explanations[f.rule_id]}</p>
                     )}
                     {Array.from(new Set(f.evidence)).map((e) => (
-                      <code key={e}>{labels[e] || e}</code>
+                      <Comparison key={e} value={e} />
                     ))}
                   </article>
                 ))}
+              {!mail && !job.findings.length && (
+                <p>
+                  {job.score == null
+                    ? t(
+                        "Sin contenido suficiente para puntuar.",
+                        "Insufficient content to score.",
+                      )
+                    : t(
+                        "No se han detectado señales. La seguridad sigue sin estar confirmada.",
+                        "No findings. Safety remains unconfirmed.",
+                      )}
+                </p>
+              )}
               {job.score != null && (
                 <p className="fine">
                   {t(
@@ -617,10 +645,16 @@ export function Details({ job }: { job: Job }) {
           )}
         </section>
         <aside>
-          <h3>{t("Ficha del correo", "Message details")}</h3>
+          <h3>
+            {mail
+              ? t("Ficha del correo", "Message details")
+              : t("Datos del análisis", "Scan details")}
+          </h3>
           <dl>
             {[
-              [t("Dominio del remitente", "Sender domain"), sender || empty],
+              mail
+                ? [t("Dominio del remitente", "Sender domain"), sender || empty]
+                : [t("Formato", "Format"), job.format.toUpperCase()],
               [
                 t("Cobertura local", "Local coverage"),
                 job.status === "partial"

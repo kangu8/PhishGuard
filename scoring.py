@@ -1,7 +1,7 @@
-"""Shared v3 scoring contract for the offline worker and its API validator."""
+"""Shared scoring contract for the offline worker and API validator."""
 
-ENGINE = "0.3.0"
-VERSION = "v3"
+ENGINE = "0.4.0"
+VERSION = "v4"
 WEIGHTS = {
     "REPLY_DOMAIN": 15,
     "LABEL_TARGET": 35,
@@ -24,6 +24,12 @@ WEIGHTS = {
     "MIXED_SCRIPT": 25,
     "EXTERNAL_FORM": 45,
     "AUTO_REDIRECT": 25,
+    "BRAND_SENDER": 25,
+    "BRAND_DOMAIN": 35,
+    "GIFT_CODE": 60,
+    "PRIVATE_TRANSFER": 55,
+    "INSECURE_ACCESS": 25,
+    "CARD_REPLY": 60,
 }
 
 
@@ -33,7 +39,7 @@ def level(n):
 
 def verdict(rules, coverage):
     """Keep observable signals, but never infer low risk from missing content."""
-    if not rules and "no_body" in coverage:
+    if not rules and ("no_body" in coverage or "unreadable_pdf" in coverage):
         return None, "unassessed"
     score = min(100, sum(WEIGHTS[r] for r in rules))
     return score, level(score)

@@ -4,10 +4,13 @@ export const messages: Record<number, string> = {
     "Ese análisis no está disponible en este navegador. Puedes volver a cargar el correo.",
     "That analysis is unavailable in this browser. You can upload it again.",
   ),
-  413: t("El archivo supera el límite de 10 MiB.", "This file exceeds 10 MiB."),
+  413: t(
+    "El límite es de 10 MiB por correo y 5 MiB por PDF.",
+    "The limit is 10 MiB per email and 5 MiB per PDF.",
+  ),
   415: t(
-    "Elige un correo con extensión .eml o .msg.",
-    "Select an .eml or .msg email.",
+    "Elige un archivo .eml, .msg o .pdf.",
+    "Select an .eml, .msg or .pdf file.",
   ),
   422: t(
     "El archivo está vacío o no se puede leer.",

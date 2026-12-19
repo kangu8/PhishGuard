@@ -15,11 +15,11 @@ test("the upload screen works with preference storage blocked", async ({
   );
   await page.goto(origin);
   await expect(
-    page.getByRole("button", { name: "Elegir correo" }),
+    page.getByRole("button", { name: "Elegir archivos" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Choose email" }),
+    page.getByRole("button", { name: "Choose files" }),
   ).toBeVisible();
 });
 for (const filename of ["index.html", "dist/index.html"]) {
@@ -30,7 +30,7 @@ for (const filename of ["index.html", "dist/index.html"]) {
     await page.goto(file, { waitUntil: "commit" });
     await expect(page).toHaveURL(origin);
     await expect(
-      page.getByRole("button", { name: "Elegir correo" }),
+      page.getByRole("button", { name: "Elegir archivos" }),
     ).toBeVisible();
   });
 

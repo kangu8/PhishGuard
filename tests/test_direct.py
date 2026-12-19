@@ -28,6 +28,36 @@ def local(tmp_path, monkeypatch):
     eng.dispose()
 
 
+def test_link_privacy_and_csv_access(local):
+    c, other = local
+    for bad in [
+        "file:///tmp/test",
+        "https://[broken",
+        "javascript:void(0)",
+        "http://",
+        "https://host.example/" + "x" * 8192,
+    ]:
+        assert c.post("links", json={"url": bad}).status_code == 422
+    value = "http://paypal.example/login?private=1"
+    response = c.post("links", json={"url": value})
+    assert response.status_code == 202
+    key = response.json()["id"]
+    path = "analyses/" + key
+    assert jobs.finish({"id": key}, analyze(value.encode(), "url"))
+    assert c.get(path).json()["score"] == 60
+    report = path + "/report?format=csv"
+    assert other.get(report).status_code == 404
+    assert "paypal[.]example" in c.get(report).text
+    for uri in (path, report, path + "/report?format=json", "analyses"):
+        assert "private" not in c.get(uri).text
+    assert c.get("analyses?format=url").json()["items"][0]["id"] == key
+    assert c.get("stats").json()["series"][0]["n"] == 1
+    assert not other.get("stats").json()["series"]
+    assert c.delete(path).is_success
+    assert c.get(report).status_code == 404
+    assert c.post("analyses", files={"file": ("x.pdf", b"bad")}).status_code == 422
+
+
 def test_direct_upload_is_private(local):
     c, other = local
     db.execute("insert into users values('previous','unused','admin')")

@@ -45,6 +45,26 @@ FOOTER = re.compile(
 )
 WEB_TEXT = re.compile(r"(?i)\bhttps?://[^\s<>]+")
 PARAGRAPH_BREAK = re.compile(r"\r?\n[ \t]*\r?\n")
+VOUCHERS = re.compile(r"\b(?:tarjetas? (?:de )?regalo|gift cards?|gift vouchers?)\b")
+CARD_REQUEST = re.compile(
+    r"\b(?:necesito|envia(?:me|nos)?|comparte|facilita|send|share|reply with|provide)\b.{0,30}\b(?:datos de (?:tu|su|la) tarjeta|numero de (?:tu|su|la) tarjeta|cvv|card (?:number|details|security code))\b"
+)
+CHANNEL = re.compile(
+    r"\b(?:por (?:correo|email|e-mail)|respondiendo|en respuesta|by (?:email|e-mail)|in (?:your )?reply|reply with)\b"
+)
+BUY = re.compile(r"\b(?:buy|purchase|compra|compre|adquiere|adquiera)\b")
+SEND_CODE = re.compile(
+    r"\b(?:send|share|forward|envia(?:me|nos)?|comparte|manda(?:me)?)\b.{0,32}\b(?:codes?|pins?|codigos?)\b"
+)
+WIRE = re.compile(
+    r"\b(?:wire (?:funds|money|the payment)|transfer (?:funds|money)|(?:haz|realiza|haga|realice|ordena) (?:una |la )?transferencia|transfiere (?:el |los )?(?:dinero|fondos))\b"
+)
+RUSH = re.compile(
+    r"\b(?:urgente?|inmediatamente|ahora|ahora mismo|immediately|asap|right now)\b"
+)
+SECRECY = re.compile(
+    r"\b(?:keep (?:this|it) (?:secret|confidential|private)|sin llamar|en secreto|sin avisar|confidencial|without calling|sin consultar)\b"
+)
 
 
 def normalized(text):
@@ -55,6 +75,28 @@ def normalized(text):
 def inspect_requests(text, source, hit):
     # Split the text before matching. Never include a matched phrase or a value in evidence.
     text = WEB_TEXT.sub(" ", text)
+    for block in PARAGRAPH_BREAK.split(text):
+        sentences = re.split(r"[.!?;]+", normalized(block))
+        for i, sentence in enumerate(sentences):
+            if WARNING.search(sentence):
+                continue
+            if CARD_REQUEST.search(sentence) and CHANNEL.search(sentence):
+                hit("CARD_REPLY", source, "card details")
+            next_line = sentences[i + 1] if i + 1 < len(sentences) else ""
+            nearby = sentence + (
+                " " + next_line[:100] if not WARNING.search(next_line) else ""
+            )
+            if (
+                VOUCHERS.search(sentence)
+                and BUY.search(sentence)
+                and SEND_CODE.search(nearby)
+            ):
+                hit("GIFT_CODE", source, "gift cards + codes")
+            for match in WIRE.finditer(sentence):
+                window = nearby[max(0, match.start() - 80) : match.end() + 150]
+                if RUSH.search(window) and SECRECY.search(window):
+                    hit("PRIVATE_TRANSFER", source, "transfer + urgency + secrecy")
+                    break
     # Hard-wrapped mail can split either a request or its negation across lines.
     for phrase in re.split(r"[.!?;]|\r?\n[ \t]*\r?\n", text):
         if len(phrase) < 8:

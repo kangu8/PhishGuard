@@ -11,6 +11,8 @@ import {
   History,
   Languages,
   LockKeyhole,
+  Link2,
+  Search,
   Moon,
   QrCode,
   Sun,
@@ -23,6 +25,7 @@ import { en, t, labels, preference, type Job } from "./mail";
 import { MailArt } from "./MailArt";
 import { DeleteAnalysis } from "./DeleteAnalysis";
 import { Details, HistoryList } from "./Results";
+import { BatchResults, sendFile, type BatchEntry } from "./Batch";
 import "./style.css";
 
 const examples = [
@@ -50,13 +53,19 @@ const examples = [
     t("Confirmación de reserva", "Booking confirmation"),
     t("Invitación de calendario", "Calendar invitation"),
   ],
+  [
+    "account",
+    Link2,
+    t("Cuenta suspendida", "Account suspended"),
+    t("Enlace reescrito", "Rewritten link"),
+  ],
 ] as const;
 
 function Brand() {
   return (
     <a className="brand" href="#0" aria-label="PhishGuard">
       <svg
-        viewBox="0 0 42 36"
+        viewBox="0 0 44 38"
         width="38"
         height="32"
         fill="none"
@@ -65,15 +74,16 @@ function Brand() {
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M2 6h36v25H2zM3 7l17 13L38 7M3 30l12-12M37 30l-11-12" />
+        <path d="M3 6h33v24H3zM4 7l15 12L35 7M4 29l11-12" />
         <circle
-          fill="var(--red)"
+          cx="31"
+          cy="24"
+          r="10"
           stroke="var(--paper)"
-          strokeWidth="2"
-          cx="33"
-          cy="8"
-          r="8"
+          strokeWidth="6"
+          fill="var(--red)"
         />
+        <path d="m25.5 24 3.5 3.5 7-8" stroke="white" strokeLinecap="round" />
       </svg>
       PhishGuard
     </a>
@@ -86,6 +96,8 @@ function App() {
     [error, fail] = useState("");
   const [dark, theme] = useState(preference("theme") === "dark");
   const [drag, hover] = useState(false);
+  const [linkMode, setLinkMode] = useState(false);
+  const [batch, setBatch] = useState<BatchEntry[]>([]);
   const file = useRef<HTMLInputElement>(null);
   const detail = page.length === 48;
   const history = page === "2";
@@ -99,6 +111,7 @@ function App() {
     function change() {
       show(route(location.hash));
       setJob(undefined);
+      setLinkMode(false);
       fail("");
       hover(false);
       document.getElementById("content")?.focus({ preventScroll: true });
@@ -167,7 +180,45 @@ function App() {
       clearTimeout(timer);
     };
   }, [page, detail, attempt]);
-  async function scan(input: File | string) {
+  async function selectFiles(files: File[]) {
+    if (busy || !files.length) return;
+    setLinkMode(false);
+    if (files.length === 1) {
+      setBatch([]);
+      return scan(files[0]);
+    }
+    if (files.length > 8) {
+      fail(
+        t(
+          "Selecciona hasta 8 archivos por lote.",
+          "Choose up to 8 files at a time.",
+        ),
+      );
+      return;
+    }
+    fail("");
+    wait(true);
+    setBatch(files.map((f) => ({ name: f.name })));
+    try {
+      for (const [index, f] of files.entries()) {
+        let update: Partial<BatchEntry>;
+        try {
+          update = await sendFile(f);
+        } catch (e) {
+          update = { error: problem(e) };
+        }
+        setBatch((rows) =>
+          rows.map((entry, i) =>
+            i === index ? { ...entry, ...update } : entry,
+          ),
+        );
+      }
+      paginate(1);
+    } finally {
+      wait(false);
+    }
+  }
+  async function scan(input: File | string, url = false) {
     if (busy || !input) return;
     wait(true);
     fail("");
@@ -179,22 +230,25 @@ function App() {
             "Enable local cookies to view the result in this browser.",
           ),
         );
-      let path = "analyses",
-        body;
-      if (typeof input === "string") {
-        path = "examples/" + input;
-      } else {
-        if (!/\.(eml|msg)$/i.test(input.name)) throw Error(messages[415]);
-        if (!input.size) throw Error(messages[422]);
-        if (input.size > 10485760) throw Error(messages[413]);
-        body = new FormData();
-        body.append("file", input);
-      }
-      const result = await api<{ id: string }>(path, "POST", body);
+      const result =
+        typeof input !== "string"
+          ? await sendFile(input)
+          : await api<{ id: string }>(
+              url ? "links" : "examples/" + input,
+              "POST",
+              url ? JSON.stringify({ url: input }) : undefined,
+            );
       paginate(1);
       go(result.id);
     } catch (e) {
-      fail(problem(e));
+      fail(
+        url && problem(e) === messages[422]
+          ? t(
+              "Introduce una dirección HTTP o HTTPS completa.",
+              "Enter a complete HTTP or HTTPS address.",
+            )
+          : problem(e),
+      );
     } finally {
       wait(false);
     }
@@ -286,7 +340,10 @@ function App() {
                 <>
                   <h1>
                     {job?.status === "failed"
-                      ? t("No se pudo leer el correo", "Unable to read email")
+                      ? t(
+                          "No se pudo completar el análisis",
+                          "Unable to complete scan",
+                        )
                       : labels[job?.status || "queued"] + "…"}
                   </h1>
                   {job?.status === "failed" ? (
@@ -297,8 +354,8 @@ function App() {
                       </p>
                       <p className="fine">
                         {t(
-                          "Guarda el correo original como archivo EML o MSG y vuelve a intentarlo.",
-                          "Save the original email as EML or MSG and try again.",
+                          "Comprueba el formato del archivo o la dirección e inténtalo de nuevo.",
+                          "Check the file format or address and try again.",
                         )}
                       </p>
                       <DeleteAnalysis id={job.id} />
@@ -328,16 +385,7 @@ function App() {
               onDrop={(e) => {
                 e.preventDefault();
                 hover(false);
-                if (e.dataTransfer.files.length > 1) {
-                  fail(
-                    t(
-                      "Suelta un solo correo cada vez.",
-                      "Drop one message at a time.",
-                    ),
-                  );
-                  return;
-                }
-                scan(e.dataTransfer.files[0]);
+                selectFiles(Array.from(e.dataTransfer.files));
               }}
             >
               <div className="intro">
@@ -346,50 +394,129 @@ function App() {
                   <em>{t("phishing?", "phishing?")}</em>
                 </h1>
                 <p>
-                  {t(
-                    "Arrastra un correo aquí para revisar el remitente, los enlaces y los adjuntos.",
-                    "Drop an email here to check the sender, links and attachments.",
-                  )}
+                  {linkMode
+                    ? t(
+                        "Pega un enlace para examinar su dominio sin visitar la página.",
+                        "Paste a link to inspect its domain without opening the page.",
+                      )
+                    : t(
+                        "Arrastra hasta 8 correos o PDF para revisar sus enlaces y adjuntos.",
+                        "Drop up to 8 emails or PDFs to inspect links and attachments.",
+                      )}
                 </p>
                 <input
                   hidden
                   ref={file}
                   type="file"
-                  accept=".eml,.msg"
+                  multiple
+                  accept=".eml,.msg,.pdf"
                   onChange={(e) => {
-                    const f = e.currentTarget.files?.[0];
+                    const files = Array.from(e.currentTarget.files || []);
                     e.currentTarget.value = "";
-                    if (f) scan(f);
+                    selectFiles(files);
                   }}
                 />
-                <button
-                  className="primary pick"
-                  disabled={busy}
-                  onClick={() => file.current?.click()}
-                >
-                  {drag ? <Upload /> : <FileUp />}
-                  <span aria-live="polite">
-                    {busy
-                      ? t("Enviando…", "Uploading…")
-                      : drag
-                        ? t("Suelta el correo", "Drop email")
-                        : t("Elegir correo", "Choose email")}
-                  </span>
-                </button>
-                <small className="formats">
-                  .eml &nbsp; / &nbsp; .msg &nbsp; · &nbsp; 10 MiB{" "}
-                  {t("máx.", "max.")}
-                </small>
+                {linkMode ? (
+                  <form
+                    className="inspect-url"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const value = String(
+                        new FormData(form).get("address") || "",
+                      ).trim();
+                      if (!/^https?:\/\//i.test(value)) {
+                        fail(
+                          t(
+                            "Incluye http:// o https://",
+                            "Include http:// or https://",
+                          ),
+                        );
+                        return;
+                      }
+                      form.reset();
+                      scan(value, true);
+                    }}
+                  >
+                    <input
+                      name="address"
+                      type="text"
+                      inputMode="url"
+                      required
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      maxLength={8192}
+                      placeholder="https://…"
+                      aria-label="URL"
+                    />
+                    <button className="primary" disabled={busy}>
+                      <Search />
+                      {t("Analizar", "Analyze")}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="pick-row">
+                    <button
+                      className="primary pick"
+                      disabled={busy}
+                      onClick={() => file.current?.click()}
+                    >
+                      {drag ? <Upload /> : <FileUp />}
+                      <span aria-live="polite">
+                        {busy
+                          ? t("Enviando…", "Uploading…")
+                          : drag
+                            ? t("Suelta el correo", "Drop email")
+                            : t("Elegir archivos", "Choose files")}
+                      </span>
+                    </button>
+                    <button
+                      className="url-toggle"
+                      onClick={() => {
+                        fail("");
+                        setLinkMode(true);
+                      }}
+                      disabled={busy}
+                    >
+                      <Link2 />
+                      {t("Analizar URL", "Check URL")}
+                    </button>
+                  </div>
+                )}
+                {linkMode ? (
+                  <button
+                    className="url-toggle return-file"
+                    onClick={() => {
+                      fail("");
+                      setLinkMode(false);
+                    }}
+                  >
+                    <FileUp />
+                    {t("Elegir archivos", "Choose files")}
+                  </button>
+                ) : (
+                  <small className="formats">
+                    EML / MSG · 10 MiB &nbsp; &nbsp; PDF · 5 MiB
+                  </small>
+                )}
               </div>
               <MailArt />
             </section>
             <div className="privacy">
               <LockKeyhole />
               {t(
-                "Se analiza en tu equipo. El archivo original se elimina al terminar.",
-                "Processed on this computer. The original file is deleted when the scan finishes.",
+                "Análisis local. Los originales se eliminan al terminar.",
+                "Local analysis. Originals are deleted when the scan finishes.",
               )}
             </div>
+            {batch.length > 0 && (
+              <BatchResults
+                busy={busy}
+                entries={batch}
+                close={() => setBatch([])}
+              />
+            )}
             <section className="examples">
               <div className="heading">
                 <h2>{t("Prueba con un ejemplo", "Try an example")}</h2>

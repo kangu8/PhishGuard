@@ -6,9 +6,11 @@
 
 PhishGuard analyzes **EML** files on your computer. Read a message, inspect the domain behind a button and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
 
-![PhishGuard upload screen with a file picker and four sample emails](docs/assets/upload-en.png)
+![PhishGuard upload screen with a file picker and five sample emails](docs/assets/upload-en.png)
 
 ## Getting started
+
+[Step-by-step guide](docs/start.md) · [Animated walkthrough](docs/assets/demo.gif) · [Test results](docs/validation.md)
 
 You need Docker with Compose, Linux containers and port 8080 available. Extract the [latest release ZIP](https://github.com/kangu8/PhishGuard/releases/latest) and open a terminal in the folder containing `compose.yaml`.
 
@@ -16,9 +18,11 @@ You need Docker with Compose, Linux containers and port 8080 available. Extract 
 docker compose up -d --build --wait
 ```
 
-The first build downloads dependencies and compiles the QR reader. Once it finishes, open [PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop the original file or select **Choose email**. The limit is 10 MiB. You can also try any of the four examples without creating an account.
+The first build downloads dependencies and compiles the QR reader. Once it finishes, open [PhishGuard](http://127.0.0.1:8080/) and select **EN**. Select **Choose files** for a batch of up to eight files. The limit is 10 MiB per EML or MSG file and 5 MiB per PDF. You can also try any of the five examples without creating an account.
 
-When upgrading from 0.2.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
+If you only have a link, select **Check URL**. The worker inspects the address without visiting it. PDF coverage is partial and includes links and QR codes in supported images. **History** shows statistics for 7 or 30 days.
+
+When upgrading from 0.3.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
 
 ## Reading a result
 
@@ -26,7 +30,7 @@ This [sample message](docs/assets/wrapped-1440.png) warns about an account suspe
 
 A sign-in request on a different domain adds **30 points**. The suspension warning adds **25**. The total of **55 out of 100** means high risk. External sign-in services can also be legitimate. Check the warning in the app you normally use.
 
-Each of the [21 rules](docs/guide.md) counts once. An unreadable message with no scoring evidence is **Unassessed**. A score of zero does not guarantee that an email is legitimate.
+Each of the [27 rules](docs/guide.md) counts once. An unreadable message with no scoring evidence is **Unassessed**. A score of zero does not guarantee that an email is legitimate.
 
 ## Privacy and history
 
@@ -38,17 +42,18 @@ Each of the [21 rules](docs/guide.md) counts once. An unreadable message with no
 
 Anyone with access to the same browser profile can see the history. Clearing the cookie removes access. Keep the service on `127.0.0.1` and review PDF and JSON reports before sharing them. Optional integrations are off by default.
 
-## Three cases to try
+## Four cases to try
 
 | Message | Points | What to check |
 | --- | ---: | --- |
 | Booking confirmation | 0 | The attached calendar limits coverage. |
 | [03-link.eml](tests/fixtures/synthetic/03-link.eml) | 50 | The link label and destination differ (+35). Replies go to a different domain (+15). |
+| Account suspended | 55 | An external sign-in link (+30) appears with a suspension warning (+25). |
 | Committee minutes | 95 | The HTML attachment contains a password field (+55). The sender’s display name shows a different address (+25) and replies go to another domain (+15). |
 
 ![The three findings behind the 95-point committee minutes example](docs/assets/detail-en.png)
 
-In **Authentication**, a `pass` records a claim in the imported header. PhishGuard cannot confirm who added it. From the detail view you can download [a report like this one](docs/assets/demo-en.pdf) or export the result as JSON.
+In **Authentication**, a `pass` records a claim in the imported header. PhishGuard cannot confirm who added it. From the detail view you can download [a report like this one](docs/assets/demo-en.pdf) or export the result as JSON. CSV exports include defanged domains and IP addresses plus attachment hashes.
 
 [Link inspector](docs/assets/wrapped-1440.png) · [History](docs/assets/mobile-history.png) · [Mobile](docs/assets/mobile.png) · [Tests and screenshots](docs/validation.md)
 

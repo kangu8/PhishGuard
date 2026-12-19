@@ -49,3 +49,4 @@ Thumbs.db
 !tests/fixtures/synthetic/05-filename.eml
 !tests/fixtures/synthetic/06-calendar.eml
 !tests/fixtures/synthetic/07-qr.eml
+!tests/fixtures/synthetic/08-account.eml
