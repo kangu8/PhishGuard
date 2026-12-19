@@ -4,7 +4,7 @@
 
 [English](README.en.md) · [Descargar](https://github.com/kangu8/PhishGuard/releases/latest) · [Guía técnica](docs/guide.md) · [Seguridad](SECURITY.md) · [Licencia MIT](LICENSE)
 
-PhishGuard analiza correos **EML** en tu equipo. Puedes leer el mensaje, comprobar a qué dominio apunta un botón y ver qué señales han elevado el riesgo. El procesador trabaja sin red y deja bloqueados los enlaces, las imágenes y los adjuntos.
+PhishGuard analiza **correos, PDF y enlaces** en tu equipo. Puedes leer un correo EML, comparar el texto de un botón con su destino y ver qué señales han elevado el riesgo. El procesador trabaja sin red. La vista del mensaje bloquea los enlaces, las imágenes y los adjuntos.
 
 ![Pantalla de inicio con el selector de archivos y cinco ejemplos de correo](docs/assets/upload.png)
 
@@ -42,7 +42,7 @@ Cada una de las [27 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es
 | Vista del cuerpo | Hasta 15 minutos en memoria. Se excluye de la base de datos y de los informes. |
 | Resultado, asunto abreviado, dominios y hashes | SQLite en un volumen local durante 30 días por defecto. Puedes eliminar cada resultado desde su ficha. |
 
-El historial pertenece al perfil del navegador. Quien tenga acceso a ese perfil puede consultarlo. Si borras la cookie, perderás el acceso. Mantén el servicio en `127.0.0.1` y revisa los PDF y JSON antes de compartirlos. Las integraciones opcionales están desactivadas por defecto.
+El historial pertenece al perfil del navegador. Quien tenga acceso a ese perfil puede consultarlo. Si borras la cookie, perderás el acceso. Mantén el servicio en `127.0.0.1` y revisa los archivos PDF, JSON y CSV antes de compartirlos. Las integraciones opcionales están desactivadas por defecto.
 
 ## Cuatro casos para probar
 

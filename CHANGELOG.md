@@ -1,11 +1,26 @@
 # Cambios / Changes
 
-## 0.4.0 · En desarrollo / Unreleased
+## v0.4.0 · 2026-12-19
 
-- Seis reglas nuevas para detectar indicios de suplantación, peticiones de dinero y datos de tarjeta o accesos sin cifrar. El lector resalta las señales y compara dominios.
-- Análisis local de URL y PDF, lotes de hasta ocho archivos, exportación CSV y estadísticas de 7 o 30 días. Nuevo ejemplo «Cuenta suspendida». Se retiran los adaptadores sin transporte.
-- Six new rules flag signs of impersonation, financial requests, requests for card details and unencrypted sign-ins. The reader highlights findings and compares domains.
-- Offline URL and PDF checks, batches of up to eight files, CSV export and 7 or 30 day statistics. New “Account suspended” example. Removed adapters without a transport implementation.
+### Castellano
+
+- Puedes analizar una URL sin abrirla y seleccionar hasta ocho archivos EML, MSG o PDF por lote. El análisis de PDF es parcial y cubre texto, enlaces y códigos QR en imágenes compatibles. No incluye OCR.
+- Seis reglas nuevas elevan el total a 27. Buscan indicios de suplantación de marca, solicitudes de datos de tarjeta o códigos de regalo, transferencias urgentes y confidenciales y accesos por HTTP.
+- El lector destaca fragmentos sospechosos y permite comparar dominios. Prueba la lupa con el nuevo ejemplo «Cuenta suspendida».
+- El historial muestra estadísticas de 7 o 30 días. Cada resultado permite exportar los indicadores en CSV sin rutas ni parámetros de URL.
+- Se retiran las integraciones experimentales sin conexión disponible. Ollama y n8n siguen siendo opcionales y están desactivados por defecto.
+
+**Actualización desde v0.3.0.** Haz una copia del volumen y conserva el nombre del proyecto de Compose. Los resultados guardados mantienen su puntuación. Para aplicar las reglas nuevas, vuelve a cargar el original.
+
+### English
+
+- Check a URL without visiting it or select up to eight EML, MSG or PDF files per batch. PDF coverage is partial and includes text, links and QR codes in supported images. OCR is not included.
+- Six new rules bring the total to 27. They flag possible brand impersonation, requests for card details or gift card codes, urgent confidential transfers and sign-ins over HTTP.
+- The reader highlights suspicious passages and lets you compare domains. Try the magnifying glass in the new “Account suspended” example.
+- History now shows statistics for 7 or 30 days. Each result offers a CSV export of indicators with URL paths and query strings removed.
+- Removed experimental integrations that had no working connection. Ollama and n8n remain optional and disabled by default.
+
+**Upgrading from v0.3.0.** Back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
 
 ## v0.3.0 · 2026-12-19
 

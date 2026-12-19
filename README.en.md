@@ -4,7 +4,7 @@
 
 [Castellano](README.md) · [Download](https://github.com/kangu8/PhishGuard/releases/latest) · [Technical guide](docs/guide.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-PhishGuard analyzes **EML** files on your computer. Read a message, inspect the domain behind a button and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
+PhishGuard analyzes **email, PDFs and links** on your computer. Read an EML message, compare a button's label with its destination and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
 
 ![PhishGuard upload screen with a file picker and five sample emails](docs/assets/upload-en.png)
 
@@ -40,7 +40,7 @@ Each of the [27 rules](docs/guide.md) counts once. An unreadable message with no
 | Body preview | In memory for up to 15 minutes. Excluded from the database and reports. |
 | Result, shortened subject, domains and hashes | SQLite on a local volume for 30 days by default. You can delete each result from its detail view. |
 
-Anyone with access to the same browser profile can see the history. Clearing the cookie removes access. Keep the service on `127.0.0.1` and review PDF and JSON reports before sharing them. Optional integrations are off by default.
+Anyone with access to the same browser profile can see the history. Clearing the cookie removes access. Keep the service on `127.0.0.1` and review PDF, JSON and CSV files before sharing them. Optional integrations are off by default.
 
 ## Four cases to try
 
