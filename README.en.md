@@ -2,59 +2,60 @@
 
 [![Main branch checks](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml)
 
-[Castellano](README.md) · [Downloads](https://github.com/kangu8/PhishGuard/releases) · [Technical guide](docs/guide.md) · [Security](docs/security/threat-model.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Castellano](README.md) · [Download](https://github.com/kangu8/PhishGuard/releases/latest) · [Technical guide](docs/guide.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-Examine a suspicious email without following its links or executing attachments. PhishGuard shows the message in a protected reading pane, explains the evidence behind each score and exports PDF or JSON reports.
+PhishGuard analyzes **EML** files on your computer. Read a message, inspect the domain behind a button and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
 
-Analysis runs on your computer without accounts or API keys. A network-isolated worker reads EML and a subset of Unicode MSG.
+![PhishGuard upload screen with a file picker and four sample emails](docs/assets/upload-en.png)
 
-![PhishGuard upload screen](docs/assets/upload-en.png)
+## Getting started
 
-## Quick start
-
-Use Docker Desktop in Linux mode or Docker Engine with Compose and a free port 8080. Run the following command at the repository root. The first build downloads dependencies and compiles the QR reader.
+You need Docker with Compose, Linux containers and port 8080 available. Extract the [latest release ZIP](https://github.com/kangu8/PhishGuard/releases/latest) and open a terminal in the folder containing `compose.yaml`.
 
 ```sh
 docker compose up -d --build --wait
 ```
 
-Open [local PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop a message or click **Choose email** to scan a file up to 10 MiB. You can also click one of four examples. Scanning starts immediately without registration, a setup code or a password.
+The first build downloads dependencies and compiles the QR reader. Once it finishes, open [PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop the original file or select **Choose email**. The limit is 10 MiB. You can also try any of the four examples without creating an account.
 
-**Reading a message.** Upload an EML or choose a built-in example to see its subject, sender, date, recipients and body. Expand the recipient line to inspect the reply address. When the message provides both versions, switch between simplified formatting and plain text. Links, images and attachments are disabled.
+When upgrading from 0.2.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
 
-Select a link marked with a magnifying glass to inspect its destination without visiting it. For long emails, select **Expand message**. If the body is unreadable and no rule finds evidence, the result is **Unassessed**. Try saving a complete copy of the original and scanning it again.
+## Reading a result
 
-In this [rewritten link example](docs/assets/wrapped-1440.png), the magnifying glass reveals the intermediary and the embedded domain. A sign-in request on a different domain from the sender adds 30 points and an account suspension warning adds 25. The 55-point total indicates high risk. To apply new rules to an email in your history, upload the original file again.
+This [sample message](docs/assets/wrapped-1440.png) warns about an account suspension and asks the recipient to verify the account. Select the magnifying glass next to the button to inspect two domains. The first belongs to the service that rewrote the link. PhishGuard extracts the second from the URL without visiting the page.
 
-## What stays on your computer
+A sign-in request on a different domain adds **30 points**. The suspension warning adds **25**. The total of **55 out of 100** means high risk. External sign-in services can also be legitimate. Check the warning in the app you normally use.
 
-| Data | Local handling |
+Each of the [21 rules](docs/guide.md) counts once. An unreadable message with no scoring evidence is **Unassessed**. A score of zero does not guarantee that an email is legitimate.
+
+## Privacy and history
+
+| Data | Where it goes |
 | --- | --- |
-| Original and attachments | Removed when processing finishes. |
+| Original and attachments | Removed when the scan finishes. |
 | Body preview | In memory for up to 15 minutes. Excluded from the database and reports. |
-| Result, shortened subject, domains and hashes | SQLite on a local volume. Default retention is 30 days. You can delete results earlier from the detail view. |
+| Result, shortened subject, domains and hashes | SQLite on a local volume for 30 days by default. You can delete each result from its detail view. |
 
-Anyone using the same browser profile can see its results. Clearing the cookie removes access. Previous account history stays separate. Protect stored data and exported reports. Keep the service on `127.0.0.1`. Integrations are disabled by default.
+Anyone with access to the same browser profile can see the history. Clearing the cookie removes access. Keep the service on `127.0.0.1` and review PDF and JSON reports before sharing them. Optional integrations are off by default.
 
-## 90-second demo
+## Three cases to try
 
-1. Select **Booking confirmation**. The score is zero. Check the partial coverage of the calendar attachment. A message can still be fraudulent when no rule fires.
-2. Go back and choose **Committee minutes**. A password field in the HTML attachment adds 55, the email address in the display name adds 25 and the reply domain change adds 15. Total score is 95 out of 100. In **Authentication**, a recorded `pass` in an imported header is only a claim.
-3. Try [03-link.eml](tests/fixtures/synthetic/03-link.eml). Select the magnifying glass next to `laboratorio[.]example` to reveal `destino[.]example`. This mismatch adds 35 points and the reply domain change adds 15, bringing the total to 50, high risk.
-4. Compare the ID of an exported [PDF](docs/assets/demo-en.pdf) with the JSON from the same scan. Open a result from **History** and choose **Delete analysis**.
+| Message | Points | What to check |
+| --- | ---: | --- |
+| Booking confirmation | 0 | The attached calendar limits coverage. |
+| [03-link.eml](tests/fixtures/synthetic/03-link.eml) | 50 | The link label and destination differ (+35). Replies go to a different domain (+15). |
+| Committee minutes | 95 | The HTML attachment contains a password field (+55). The sender’s display name shows a different address (+25) and replies go to another domain (+15). |
 
-![Three findings explain the synthetic message's 95 points](docs/assets/detail-en.png)
+![The three findings behind the 95-point committee minutes example](docs/assets/detail-en.png)
 
-[Walkthrough](docs/assets/demo.gif) · [50-point case](docs/assets/overview.png) · [History](docs/assets/history.png) · [Mobile](docs/assets/mobile.png) · [Seven synthetic cases](tests/fixtures/synthetic/expected.json)
+In **Authentication**, a `pass` records a claim in the imported header. PhishGuard cannot confirm who added it. From the detail view you can download [a report like this one](docs/assets/demo-en.pdf) or export the result as JSON.
 
-Synthetic tests check specific rules and formats. Real-world detection and false positive rates remain unmeasured. Static analysis does not fetch remote content or unpack archives.
+[Link inspector](docs/assets/wrapped-1440.png) · [History](docs/assets/mobile-history.png) · [Mobile](docs/assets/mobile.png) · [Tests and screenshots](docs/validation.md)
 
-Stop with `docker compose down` to retain data. Restart with `docker compose up -d`. If you see the previous interface after upgrading, reload the page without cache.
+## Limits and maintenance
 
-## Design
+The engine inspects local content and supports a subset of Unicode MSG. It does not follow redirects or unpack archives. The tests use synthetic messages. Accuracy on real email remains unmeasured.
 
-SQLite on a local volume simplifies backups with one logical writer and one heavy job at a time. At restart, the API checks pending inputs and results. A job with no recoverable data fails without a score. Concurrent writes from multiple hosts would warrant revisiting this design.
+Stop the service with `docker compose down` to retain the data. Restart it with `docker compose up -d`.
 
-See [API, rules and tests](docs/guide.md), [security limits](SECURITY.md) and [changes](CHANGELOG.md).
-
-[Validation and screenshots](docs/validation.md) · [Continuous integration](https://github.com/kangu8/PhishGuard/actions/workflows/ci.yml)
+[API, architecture and backups](docs/guide.md) · [Threat model](docs/security/threat-model.md) · [Changelog](CHANGELOG.md)

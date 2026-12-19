@@ -28,8 +28,17 @@ jobs:
           cases = json.loads(pathlib.Path(root + "expected.json").read_bytes())["cases"]
           expected = {root + case["file"] for case in cases}
           actual = {f for f in files if f.lower().endswith((".eml", ".msg"))}
-          blocked = (".phishguard/", ".agents/", "tmp/", "data/", "backups/", "PROMPT-MAESTRO.md", "EMPIEZA-AQUI.md", "AGENTS.md")
-          if actual != expected or any(f.startswith(blocked) or f.endswith((".key", ".sqlite", ".db", ".env")) for f in files):
+          public_dirs = {".github", "backend", "docs", "frontend", "infra", "processor", "tests"}
+          public_docs = {"README.md", "README.en.md", "CHANGELOG.md", "SECURITY.md"}
+          def private_path(name):
+              root, slash, _ = name.partition("/")
+              if slash and root not in public_dirs:
+                  return True
+              if not slash and name.lower().endswith(".md") and name not in public_docs:
+                  return True
+              path = pathlib.PurePosixPath(name)
+              return path.name.startswith(".env") or path.suffix.lower() in {".key", ".pem", ".sqlite", ".sqlite3", ".db", ".env"}
+          if actual != expected or any(private_path(f) for f in files):
               sys.exit("Unexpected private or missing fixture files")
           '
       - name: Check Python, release metadata and analysis contracts

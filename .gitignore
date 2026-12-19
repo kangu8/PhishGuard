@@ -1,9 +1,11 @@
-# Local Codex brief
-/.agents/
-/.phishguard/
-/AGENTS.md
-/EMPIEZA-AQUI.md
-/PROMPT-MAESTRO.md
+# Keep local workspaces and unpublished notes out of the repository
+/.*/
+!/.github/
+/*.md
+!/README.md
+!/README.en.md
+!/CHANGELOG.md
+!/SECURITY.md
 # Private runtime data
 .env
 .env.*

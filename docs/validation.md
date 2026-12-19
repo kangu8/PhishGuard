@@ -21,9 +21,9 @@
 
 ## Casos sintéticos / Synthetic cases
 
-Las dos capturas de enlaces reescritos muestran el motor 0.3.0. Las demás capturas y los PDF documentan el recorrido de la versión 0.2.0. Una prueba de compatibilidad comprueba que la consulta y exportación JSON de un análisis v2 conservan el resultado original.
+Las capturas y los PDF se obtuvieron con la versión 0.3.0. El [recorrido animado](assets/demo.gif) corresponde a la 0.2.0. Una prueba de compatibilidad comprueba que al consultar un análisis v2 o exportarlo a JSON se conserva el resultado original.
 
-The two rewritten link screenshots show engine 0.3.0. Other screenshots and PDFs document the 0.2.0 workflow. A compatibility test checks that reading and exporting a saved v2 analysis to JSON preserve the original result.
+The screenshots and PDFs were captured with version 0.3.0. The [animated walkthrough](assets/demo.gif) shows version 0.2.0. A compatibility test checks that reading a saved v2 analysis or exporting it to JSON preserves the original result.
 
 La [batería de contexto EML](../tests/test_mail_context.py) genera mensajes en memoria y utiliza el mismo analizador que la carga de archivos. Comprueba HTML de tablas, MIME anidado, codificaciones, enlaces reescritos, solicitudes sensibles, cambios de pago, avisos legítimos, privacidad y límites. Las conexiones y consultas DNS se bloquean durante las pruebas. Las expectativas fijan la combinación de reglas y la puntuación.
 

@@ -36,7 +36,6 @@ def test_documentation_links_and_assets():
         "README.md",
         "README.en.md",
         "SECURITY.md",
-        "CONTRIBUTING.md",
     }
     for doc in docs:
         if doc.parent == ROOT and doc.name not in public:
@@ -64,6 +63,8 @@ def test_documentation_links_and_assets():
         "mobile",
         "partial",
         "zoom",
+        "wrapped-1440",
+        "wrapped-390",
     ]:
         with Image.open(assets / (filename + ".png")) as image:
             assert image.width >= 320

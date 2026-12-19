@@ -1,11 +1,24 @@
 # Cambios / Changes
 
-## 0.3.0 · Sin publicar / Unreleased
+## v0.3.0 · 2026-12-19
 
-- Motor v3 con ocho reglas nuevas para peticiones de códigos, cambios de cuenta bancaria, accesos externos, dominios parecidos, mezcla de alfabetos, formularios y redirecciones HTML. Comprobaciones de contexto en castellano e inglés.
-- Lectura de mensajes EML encapsulados o adjuntos, detección de HTML con tipo incorrecto y vista de intermediario y destino incluido en enlaces reescritos. Se ocultan códigos numéricos identificables en el asunto persistente.
-- Engine v3 adds eight rules covering requests for secrets, changed bank details, external sign-in, lookalike domains, mixed alphabets, forms and HTML redirects. Context checks support Spanish and English.
-- Reads encapsulated or attached EML, detects mislabeled HTML and displays both the wrapper and the embedded host in supported rewritten links. Recognizable numeric codes are masked in stored subjects.
+### Castellano
+
+- Ocho reglas nuevas elevan el total a 21. Detectan peticiones de credenciales, cambios de cuenta bancaria, accesos externos, amenazas de bloqueo, dominios parecidos, mezcla de alfabetos, formularios sensibles y redirecciones HTML.
+- El lector muestra el intermediario y el destino incluido en enlaces compatibles de Microsoft Safe Links y Google. El procesador extrae ambos del mensaje sin conectarse a esos servicios.
+- El motor analiza archivos EML adjuntos con su propio remitente, reconoce HTML mal etiquetado y tiene en cuenta las frases partidas entre líneas en castellano e inglés.
+- El historial y los informes ocultan códigos numéricos reconocibles en el asunto. Los análisis anteriores conservan la versión y los puntos originales.
+
+**Actualización desde v0.2.0.** Conserva el nombre del proyecto de Compose y haz una copia del volumen antes de reconstruir los contenedores. Para aplicar las reglas v3 a un análisis anterior, vuelve a cargar el archivo original.
+
+### English
+
+- Eight new rules bring the total to 21. They flag requests for credentials, changes to bank details, external sign-in links, lockout warnings, lookalike domains, mixed alphabets, sensitive forms and HTML redirects.
+- The reader shows the intermediary and the embedded destination for supported Microsoft Safe Links and Google URLs. The worker extracts both from the message without contacting those services.
+- The engine checks attached EML files against their own sender, recognizes mislabeled HTML and considers line breaks in Spanish and English text.
+- History and reports mask recognizable numeric codes in the subject. Previous scans retain their original version and score.
+
+**Upgrading from v0.2.0.** Keep the same Compose project name and back up your volume before rebuilding the containers. Upload the original file again to apply the v3 rules to an earlier scan.
 
 ## v0.2.0 · 2026-12-18
 

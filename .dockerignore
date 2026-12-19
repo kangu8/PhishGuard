@@ -1,9 +1,5 @@
-.git
-.agents
-.phishguard
-AGENTS.md
-PROMPT-MAESTRO.md
-EMPIEZA-AQUI.md
+.*
+*.md
 **/.env*
 **/*.pem
 **/*.key
@@ -23,13 +19,10 @@ EMPIEZA-AQUI.md
 **/test-results
 
 tmp
-.pytest_cache
-.ruff_cache
 frontend/dist
 
 docs
 tests
-.github
 **/.pytest_cache
 **/.ruff_cache
 # Explicitly reviewed synthetic demonstrations only

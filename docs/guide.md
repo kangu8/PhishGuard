@@ -114,12 +114,32 @@ VirusTotal e IA externa solo tienen contrato simulado. AbuseIPDB, URLhaus, Phish
 uv sync --frozen
 uv run python -m pytest -q
 uv run ruff check backend processor tests scoring.py
+uv run ruff format --check backend processor tests scoring.py
+uv run bandit -r backend processor scoring.py -ll
 npm --prefix frontend ci
+npm --prefix frontend run test:unit
 npm --prefix frontend run build
+```
+
+### Navegador / Browser
+
+Usa una instancia de prueba con Chrome y el puerto 8080 libre. Los datos sintéticos permanecen en el volumen del proyecto después de detenerlo.
+
+Use a test instance with Chrome and port 8080 available. The project volume retains synthetic results after shutdown.
+
+```sh
+docker compose -p phishguardqa up -d --build --wait
+npm --prefix frontend test
+docker compose -p phishguardqa down
+```
+
+### Copia local / Local backup
+
+```sh
 docker compose exec api python -m backend.backup /data/local.db /data/copy.db
 docker compose exec api python -m backend.backup /data/copy.db /data/restored-test.db
 ```
 
-Para Playwright usa un proyecto vacío phishguardqa con Chrome y ejecuta `npm --prefix frontend test`. Las capturas de las pruebas locales se guardan bajo `frontend/test-results`. La copia comprueba integridad, elimina sesiones y códigos e interrumpe trabajos pendientes. Rechaza destinos existentes. Para restaurar, copia el archivo comprobado a un volumen nuevo como local.db antes de arrancar la API. Protege las copias fuera del volumen.
+La copia comprueba la integridad, elimina sesiones y códigos e interrumpe trabajos pendientes. Rechaza destinos existentes. Para restaurar, copia el archivo comprobado a un volumen nuevo como `local.db` antes de arrancar la API. Protege las copias fuera del volumen.
 
-For Playwright use an empty phishguardqa project with Chrome and run the test command above. Local screenshots go under `frontend/test-results`. Backup checks integrity, drops sessions and setup codes, and interrupts pending jobs. Existing targets are refused. Restore a verified file as local.db on a fresh volume before API startup. Secure off-volume copies.
+The backup checks integrity, drops sessions and setup codes, and interrupts pending jobs. Existing targets are refused. Restore a verified file as `local.db` on a fresh volume before API startup. Secure off-volume copies.
