@@ -6,7 +6,7 @@ from itertools import islice
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
-from processor.signals import parse_target, resolve_target
+from processor.signals import parse_target, resolve_target, wrapped_links
 
 MAX_BODY = 16000
 MAX_PARTS = 400
@@ -128,6 +128,14 @@ def has_visible_text(soup):
     return False
 
 
+def looks_like_html(text):
+    return bool(
+        re.match(
+            r"^\s*(?:<!doctype\s+html\b|<html\b|<body\b)", text[:500], re.IGNORECASE
+        )
+    )
+
+
 def rich_text(text):
     soup = BeautifulSoup(text, "html.parser")
     base = soup.find("base", href=True)
@@ -136,7 +144,7 @@ def rich_text(text):
     size = 0
     truncated = False
 
-    def add(kind, content, target=""):
+    def add(kind, content, target="", embedded=""):
         nonlocal size, truncated
         if not content and kind not in ("image", "break"):
             return
@@ -151,9 +159,11 @@ def rich_text(text):
         item = {"kind": kind, "text": value}
         if target:
             item["target"] = target
+        if embedded:
+            item["embedded"] = embedded
         parts.append(item)
 
-    def walk(node, kind="text", depth=0, target=""):
+    def walk(node, kind="text", depth=0, target="", embedded=""):
         nonlocal truncated
         if depth > 40:
             truncated = True
@@ -164,7 +174,7 @@ def rich_text(text):
                 value = re.sub(r"\s+", " ", value)
                 if value == " " and (not parts or parts[-1]["kind"] == "break"):
                     return
-            add(kind, value, target)
+            add(kind, value, target, embedded)
             return
         if not isinstance(node, Tag):
             return
@@ -172,7 +182,7 @@ def rich_text(text):
         if hidden(node):
             return
         if tag == "img":
-            add("image", compact(node.get("alt"), 100), target)
+            add("image", compact(node.get("alt"), 100), target, embedded)
             return
         if tag in BLOCKS or tag == "br":
             add("break", "")
@@ -181,17 +191,23 @@ def rich_text(text):
         child_kind = STYLES.get(tag, kind) if kind != "link" else kind
         start = len(parts)
         if tag == "a":
-            host, _ = parse_target(resolve_target(node.get("href", ""), base_url))
+            href = resolve_target(node.get("href", ""), base_url)
+            host, _ = parse_target(href)
             target = defang(host)
+            embedded = ""
+            for url in wrapped_links(href):
+                embedded = defang(parse_target(url)[0])
         for child in node.children:
             if truncated:
                 break
-            walk(child, child_kind, depth + 1, target)
+            walk(child, child_kind, depth + 1, target, embedded)
         if (
             tag == "a"
             and len(parts) > start + 1
             and all(
-                item["kind"] == "link" and item.get("target", "") == target
+                item["kind"] == "link"
+                and item.get("target", "") == target
+                and item.get("embedded", "") == embedded
                 for item in parts[start:]
             )
         ):
@@ -241,7 +257,7 @@ def reading_copy(message):
             continue
         content, cut = decode(body)
         truncated |= cut
-        if subtype == "plain":
+        if subtype == "plain" and not looks_like_html(content):
             if not readable(content):
                 continue
             content = neutral(content).strip()

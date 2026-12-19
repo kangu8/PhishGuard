@@ -33,9 +33,11 @@ function sentAt(value: string) {
 
 function InspectTarget({
   target,
+  embedded,
   children,
 }: {
   target: string;
+  embedded?: string;
   children: ReactNode;
 }) {
   const [shown, show] = useState(false);
@@ -66,8 +68,22 @@ function InspectTarget({
         {shown && (
           <span className="mail-target">
             <ShieldCheck aria-hidden="true" />
-            {t("Destino", "Destination")}
+            {embedded
+              ? t("Intermediario", "Wrapper")
+              : t("Destino", "Destination")}
             <bdi>{target}</bdi>
+            {embedded && (
+              <span className="mail-embedded">
+                {t("Destino incluido", "Embedded destination")}{" "}
+                <bdi>{embedded}</bdi>
+                <small>
+                  {t(
+                    "Extraído del enlace sin seguir redirecciones.",
+                    "Read from the link without following redirects.",
+                  )}
+                </small>
+              </span>
+            )}
           </span>
         )}
       </span>
@@ -95,7 +111,7 @@ function MessageBody({
   }
   return (
     <>
-      {message.parts.map(({ kind, text, target }, i) => {
+      {message.parts.map(({ kind, text, target, embedded }, i) => {
         switch (kind) {
           case "break":
             return <span className="mail-break" key={i} />;
@@ -108,7 +124,7 @@ function MessageBody({
               </span>
             );
             return target ? (
-              <InspectTarget key={i} target={target}>
+              <InspectTarget key={i} target={target} embedded={embedded}>
                 {image}
               </InspectTarget>
             ) : (
@@ -117,7 +133,7 @@ function MessageBody({
           }
           case "link":
             return target ? (
-              <InspectTarget key={i} target={target}>
+              <InspectTarget key={i} target={target} embedded={embedded}>
                 {text}
               </InspectTarget>
             ) : (

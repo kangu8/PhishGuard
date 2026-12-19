@@ -24,6 +24,8 @@ Abre [PhishGuard local](http://127.0.0.1:8080/). Arrastra un correo o pulsa **El
 
 Pulsa un enlace marcado con una lupa para ver el dominio de destino sin visitarlo. En mensajes largos, pulsa **Ampliar mensaje**. Si falta un cuerpo legible y ninguna regla aporta evidencia, verás **Sin evaluar**. En ese caso, intenta guardar el correo original completo y analizarlo de nuevo.
 
+En este [ejemplo de enlace reescrito](docs/assets/wrapped-1440.png), la lupa muestra el intermediario y el dominio incluido. El análisis suma 30 puntos por pedir acceso en un dominio distinto al del remitente y 25 por el aviso de suspensión. Los 55 puntos indican riesgo alto. Para aplicar las reglas nuevas a un correo del historial, vuelve a cargar el archivo original.
+
 ## Qué se conserva
 
 | Datos | Tratamiento local |

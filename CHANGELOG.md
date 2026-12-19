@@ -1,5 +1,12 @@
 # Cambios / Changes
 
+## 0.3.0 · Sin publicar / Unreleased
+
+- Motor v3 con ocho reglas nuevas para peticiones de códigos, cambios de cuenta bancaria, accesos externos, dominios parecidos, mezcla de alfabetos, formularios y redirecciones HTML. Comprobaciones de contexto en castellano e inglés.
+- Lectura de mensajes EML encapsulados o adjuntos, detección de HTML con tipo incorrecto y vista de intermediario y destino incluido en enlaces reescritos. Se ocultan códigos numéricos identificables en el asunto persistente.
+- Engine v3 adds eight rules covering requests for secrets, changed bank details, external sign-in, lookalike domains, mixed alphabets, forms and HTML redirects. Context checks support Spanish and English.
+- Reads encapsulated or attached EML, detects mislabeled HTML and displays both the wrapper and the embedded host in supported rewritten links. Recognizable numeric codes are masked in stored subjects.
+
 ## v0.2.0 · 2026-12-18
 
 ### Castellano

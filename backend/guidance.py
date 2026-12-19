@@ -1,6 +1,38 @@
 """Explanations shared by the detail view and the local reports."""
 
 REASONS = {
+    "SECRET_REPLY": (
+        "El texto pide compartir una contraseña, un PIN o un código de acceso. No lo envíes. Contacta con el servicio desde su aplicación oficial.",
+        "The message asks you to share a password, PIN or access code. Keep it private and contact the service through its official app.",
+    ),
+    "PAYMENT_CHANGE": (
+        "El mensaje pide cambiar los datos bancarios de un pago. Confirma la cuenta por un teléfono que ya tuvieras antes de ordenar la transferencia.",
+        "The message requests different bank details for a payment. Confirm the account using a previously known phone number before transferring funds.",
+    ),
+    "EXTERNAL_ACCOUNT": (
+        "El acceso o la verificación apunta a un dominio distinto del remitente. Puede ser un proveedor de identidad legítimo. Compruébalo desde la aplicación habitual.",
+        "The sign-in or verification link points outside the sender’s domain. It could be an identity provider. Check through your usual app.",
+    ),
+    "ACCOUNT_THREAT": (
+        "Junto al acceso externo se menciona un bloqueo, una suspensión o una caducidad. Comprueba el estado de la cuenta por un canal conocido.",
+        "An external account link appears with a lockout, suspension or expiration notice. Check the account through a known channel.",
+    ),
+    "SENDER_LOOKALIKE": (
+        "El dominio del enlace de acceso se parece al del remitente. Compara los caracteres antes de confiar en ese destino.",
+        "The sign-in domain closely resembles the sender’s domain. Compare the characters before trusting that destination.",
+    ),
+    "MIXED_SCRIPT": (
+        "Una etiqueta del dominio mezcla letras latinas, cirílicas o griegas. Algunas se parecen visualmente. Revisa el dominio completo.",
+        "A domain label mixes Latin, Cyrillic or Greek letters. Some look similar. Check the full domain.",
+    ),
+    "EXTERNAL_FORM": (
+        "Un formulario con campos sensibles declara un destino externo al dominio del remitente. No introduzcas datos. PhishGuard no envía el formulario.",
+        "A form with sensitive fields names a destination outside the sender’s domain. Do not enter data. PhishGuard never submits the form.",
+    ),
+    "AUTO_REDIRECT": (
+        "El HTML contiene una instrucción para ir automáticamente a otra página. Se extrajo el dominio sin visitar el sitio.",
+        "The HTML requests automatic navigation to a web page. PhishGuard extracted its domain without visiting the site.",
+    ),
     "REPLY_DOMAIN": (
         "Al responder, tu mensaje llegaría a otro dominio. Comprueba si el remitente utiliza ese servicio.",
         "A reply would go to another domain. Check whether the sender uses that service.",

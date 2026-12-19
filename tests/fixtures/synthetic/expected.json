@@ -1,5 +1,5 @@
 {
-  "ruleset": "v2",
+  "ruleset": "v3",
   "cases": [
     {
       "file": "01-control.eml",

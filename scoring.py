@@ -1,7 +1,7 @@
-"""Shared v2 scoring contract for the offline worker and its API validator."""
+"""Shared v3 scoring contract for the offline worker and its API validator."""
 
-ENGINE = "0.2.1"
-VERSION = "v2"
+ENGINE = "0.3.0"
+VERSION = "v3"
 WEIGHTS = {
     "REPLY_DOMAIN": 15,
     "LABEL_TARGET": 35,
@@ -16,6 +16,14 @@ WEIGHTS = {
     "USERINFO_LINK": 30,
     "IP_LINK": 15,
     "SENDER_SUBDOMAIN": 35,
+    "SECRET_REPLY": 60,
+    "PAYMENT_CHANGE": 50,
+    "EXTERNAL_ACCOUNT": 30,
+    "ACCOUNT_THREAT": 25,
+    "SENDER_LOOKALIKE": 25,
+    "MIXED_SCRIPT": 25,
+    "EXTERNAL_FORM": 45,
+    "AUTO_REDIRECT": 25,
 }
 
 

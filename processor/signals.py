@@ -3,7 +3,9 @@
 import re
 import unicodedata
 from ipaddress import ip_address
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
+
+from processor.context import INVISIBLE, WARNING, WEB_TEXT
 
 ACTIVE_EXTENSIONS = frozenset(
     [
@@ -76,6 +78,42 @@ def parse_target(value):
         return "", False
 
 
+def wrapped_links(value):
+    """Only unwrap recognized, unambiguous HTTPS formats. Never follow a redirect."""
+    for _ in range(2):
+        if len(value) > 8192:
+            return
+        host, userinfo = parse_target(value)
+        if not host or userinfo:
+            return
+        try:
+            u = urlsplit(value)
+            if u.scheme != "https" or u.port not in (443, None):
+                return
+            if (
+                host == "safelinks.protection.outlook.com"
+                or host.endswith(".safelinks.protection.outlook.com")
+            ) and u.path in ("", "/"):
+                keys = {"url"}
+            elif host in ("www.google.com", "google.com") and u.path == "/url":
+                keys = {"url", "q"}
+            else:
+                return
+            urls = [
+                v
+                for k, v in parse_qsl(
+                    u.query, keep_blank_values=True, max_num_fields=40
+                )
+                if k in keys
+            ]
+            if len(urls) != 1 or not parse_target(urls[0])[0]:
+                return
+            value = urls[0]
+            yield value
+        except ValueError:
+            return
+
+
 def inspect_target(value, source, senders, domain, observe, hit):
     host, userinfo = parse_target(value)
     if not host:
@@ -101,7 +139,9 @@ def inspect_target(value, source, senders, domain, observe, hit):
 
 
 def pressure(text, source, hit):
-    text = unicodedata.normalize("NFKC", text).casefold()
+    text = unicodedata.normalize(
+        "NFKC", INVISIBLE.sub("", WEB_TEXT.sub(" ", text))
+    ).casefold()
     for sentence in re.split(r"[.!?\n]", text):
         a = re.search(
             r"\b(urgente?|immediately|ahora|inmediatamente|today|hoy|en 24 horas|within 24 hours)\b",
@@ -111,11 +151,5 @@ def pressure(text, source, hit):
             r"\b(verify|send|confirm|enter|reset|update|envía|envie|verifica|confirma|introduce|ingresa|actualiza|restablece)\b.{0,50}?\b(password|credentials|contraseña|credenciales|pin|código de acceso|verification code)\b",
             sentence,
         )
-        if (
-            a
-            and b
-            and not re.search(
-                r"\b(never|do not|don't|no|nunca|jamás)\b", sentence[: b.start()]
-            )
-        ):
+        if a and b and not WARNING.search(sentence[: b.start()]):
             hit("PRESSURE", source, a[0] + " + " + b[1] + " … " + b[2])

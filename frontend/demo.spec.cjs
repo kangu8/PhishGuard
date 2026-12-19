@@ -1,4 +1,100 @@
 const { test, expect } = require("@playwright/test");
+test("scan an imported multipart EML with a wrapped destination", async ({
+  page,
+}, testInfo) => {
+  const origin = "http://127.0.0.1:8080";
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text().slice(0, 100));
+  });
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin)
+      return route.continue();
+    problems.push("unexpected request");
+    return route.abort();
+  });
+  const html =
+    '<p>Ejercicio de laboratorio.</p><a href="https://test.safelinks.protection.outlook.com/?url=https%3A%2F%2Fotro.example%2Fprivate&amp;data=private">Verificar cuenta</a>';
+  const message = [
+    "From: Laboratorio <test@taller.example>",
+    "To: Equipo <reader@lab.example>",
+    "Date: Wed, 18 Feb 2026 10:00:00 +0100",
+    "Subject: [SINTÉTICO] Cuenta suspendida",
+    "Authentication-Results: mx.lab.example; spf=pass; dkim=pass; dmarc=pass",
+    "MIME-Version: 1.0",
+    'Content-Type: multipart/alternative; boundary="qa-v3"',
+    "",
+    "--qa-v3",
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "Control",
+    "--qa-v3",
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(html)
+      .toString("base64")
+      .match(/.{1,76}/g)
+      .join("\r\n"),
+    "--qa-v3--",
+    "",
+  ].join("\r\n");
+  await page.goto(origin);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "laboratorio.eml",
+      mimeType: "message/rfc822",
+      buffer: Buffer.from(message),
+    });
+  await expect(page.locator(".score strong")).toHaveText("55/100", {
+    timeout: 35000,
+  });
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("article").first()).toContainText(
+    "Acceso a la cuenta en otro dominio",
+  );
+  await page.getByRole("button", { name: /Ver destino/ }).click();
+  const destination = page.locator(".mail-target");
+  await expect(destination).toContainText("outlook[.]com");
+  await expect(destination).toContainText("otro[.]example");
+  await expect(page.locator(".reading")).not.toContainText("private");
+  await expect(
+    page.locator(".reading a, .reading img, .reading form"),
+  ).toHaveCount(0);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect(
+      await destination.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    const name = "wrapped-" + width + ".png";
+    await page.screenshot({
+      path: process.env.PG_CONTAINER
+        ? "/work/docs/assets/" + name
+        : testInfo.outputPath(name),
+      fullPage: true,
+      animations: "disabled",
+    });
+  }
+  const download = page.waitForEvent("download");
+  await page.getByText("JSON", { exact: true }).click();
+  const bytes = require("fs").readFileSync(await (await download).path());
+  const data = JSON.parse(bytes);
+  expect(data.ruleset).toBe("v3");
+  expect(data.score).toBe(55);
+  expect(data.labels.rules.EXTERNAL_ACCOUNT).toContain("proveedor");
+  expect(bytes.toString()).not.toContain("private");
+  await page.getByRole("button", { name: "Eliminar análisis" }).click();
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(page.locator(".placeholder")).toBeVisible();
+  expect(problems).toEqual([]);
+});
 test("synthetic workflow", async ({ page }, testInfo) => {
   const origin = "http://127.0.0.1:8080";
   const problems = [];

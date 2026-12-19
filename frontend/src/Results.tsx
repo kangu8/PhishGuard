@@ -384,6 +384,7 @@ export function Details({ job }: { job: Job }) {
   );
   const sender = domains.find((i) => i.source === "From")?.value;
   const high = Number(job.score) >= 50;
+  const signals = new Set(job.findings.map((f) => f.rule_id));
   const tabs = [
     t("Señales", "Findings"),
     t("Dominios e IP", "Domains & IPs"),
@@ -396,20 +397,30 @@ export function Details({ job }: { job: Job }) {
           "No hay suficiente contenido para estimar el riesgo. Comprueba el mensaje por otro canal.",
           "There is too little content to assess risk. Check the message through another channel.",
         )
-      : high
+      : signals.has("SECRET_REPLY")
         ? t(
-            "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
-            "Avoid links and attachments. Verify the message with the sender through another channel.",
+            "No compartas contraseñas ni códigos. Comprueba la solicitud desde la aplicación oficial.",
+            "Do not share passwords or codes. Check the request through the official app.",
           )
-        : job.score
+        : signals.has("PAYMENT_CHANGE")
           ? t(
-              "Comprueba los datos del remitente antes de responder.",
-              "Check the sender’s details before replying.",
+              "Pausa el pago y confirma los datos bancarios por un teléfono que ya conocías.",
+              "Pause the payment and verify the bank details using a known phone number.",
             )
-          : t(
-              "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
-              "No scoring signals found. The message could still be fraudulent.",
-            );
+          : high
+            ? t(
+                "No abras los enlaces ni los adjuntos. Confirma el mensaje con el remitente por otro canal.",
+                "Avoid links and attachments. Verify the message with the sender through another channel.",
+              )
+            : job.score
+              ? t(
+                  "Comprueba los datos del remitente antes de responder.",
+                  "Check the sender’s details before replying.",
+                )
+              : t(
+                  "No se encontraron señales puntuables. El correo aún podría ser fraudulento.",
+                  "No scoring signals found. The message could still be fraudulent.",
+                );
   return (
     <>
       <div className="actions">
@@ -529,7 +540,7 @@ export function Details({ job }: { job: Job }) {
                       <p className="reason">{job.explanations[f.rule_id]}</p>
                     )}
                     {Array.from(new Set(f.evidence)).map((e) => (
-                      <code key={e}>{e}</code>
+                      <code key={e}>{labels[e] || e}</code>
                     ))}
                   </article>
                 ))}
@@ -621,6 +632,7 @@ export function Details({ job }: { job: Job }) {
                 job.size.toLocaleString(document.documentElement.lang) + " B",
               ],
               [t("Reglas", "Rules"), job.ruleset],
+              [t("Motor", "Engine"), job.engine || empty],
             ].map(([key, value]) => (
               <div key={key}>
                 <dt>{key}</dt>

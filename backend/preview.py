@@ -2,7 +2,7 @@
 
 from threading import RLock
 from time import monotonic
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -12,15 +12,17 @@ lock = RLock()
 _copies: dict[str, tuple[float, dict]] = {}
 
 
+Host = Annotated[str, Field(max_length=509, pattern=r"^(?:[a-z0-9-]|\[[.:]\])+$")]
+
+
 class Part(BaseModel):
     model_config = ConfigDict(extra="forbid", str_max_length=16000)
     kind: Literal[
         "text", "bold", "italic", "quote", "heading", "pre", "break", "link", "image"
     ]
     text: str
-    target: str | None = Field(
-        default=None, max_length=509, pattern=r"^(?:[a-z0-9-]|\[[.:]\])+$"
-    )
+    target: Host | None = None
+    embedded: Host | None = None
 
 
 class Preview(BaseModel):

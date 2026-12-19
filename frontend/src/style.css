@@ -1109,6 +1109,16 @@ button.mail-link:focus-visible {
     monospace;
   margin-left: 6px;
 }
+.mail-embedded {
+  flex-basis: 100%;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.mail-embedded small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
 .mail-heading {
   font-size: 1.18em;
   line-height: 1.3;

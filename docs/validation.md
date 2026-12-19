@@ -2,11 +2,12 @@
 
 | Prueba / Check | Evidencia / Evidence |
 | --- | --- |
-| Python 3.12 | `uv run python -m pytest -q` · 56 pruebas / tests |
+| Python 3.12 | `uv run python -m pytest -q` · 117 pruebas / tests |
 | Lint | `uv run ruff check backend processor tests scoring.py` |
 | Navegación / Navigation | `node --test frontend/unit.mjs` · Node 24 |
 | TypeScript + Vite | `npm --prefix frontend run build` |
 | Playwright | [Recorrido / Workflow](../frontend/demo.spec.cjs) · [Inicio / Startup](../frontend/startup.spec.cjs) |
+| v3 · Enlace reescrito / Rewritten link | [Escritorio / Desktop](assets/wrapped-1440.png) · [Móvil / Mobile](assets/wrapped-390.png) |
 | 1440 × 900 | [Carga / Upload](assets/upload.png) · [Detalle / Detail](assets/detail.png) · [English](assets/detail-en.png) · [Cobertura parcial / Partial coverage](assets/partial.png) · [Enlace / Link](assets/overview.png) · [Imagen bloqueada / Blocked image](assets/qr-reader.png) |
 | 1024 × 768 | [Historial / History](assets/history.png) |
 | 390 × 844 | [Inicio / Upload](assets/mobile-upload.png) · [Historial / History](assets/mobile-history.png) · [Resultado / Result](assets/mobile.png) |
@@ -19,6 +20,14 @@
 **EN** · Screenshots contain synthetic data. Playwright blocks cross-origin requests, checks scores, switches language and theme, downloads both reports and deletes an analysis. The compact width approximates a zoomed desktop viewport. It does not cover every zoom or screen reader combination. Filters were corrected after Chromium detected overflow. A host antivirus injected an external script and correctly failed the offline test. Isolated Chromium lets us check application traffic without changing host protections.
 
 ## Casos sintéticos / Synthetic cases
+
+Las dos capturas de enlaces reescritos muestran el motor 0.3.0. Las demás capturas y los PDF documentan el recorrido de la versión 0.2.0. Una prueba de compatibilidad comprueba que la consulta y exportación JSON de un análisis v2 conservan el resultado original.
+
+The two rewritten link screenshots show engine 0.3.0. Other screenshots and PDFs document the 0.2.0 workflow. A compatibility test checks that reading and exporting a saved v2 analysis to JSON preserve the original result.
+
+La [batería de contexto EML](../tests/test_mail_context.py) genera mensajes en memoria y utiliza el mismo analizador que la carga de archivos. Comprueba HTML de tablas, MIME anidado, codificaciones, enlaces reescritos, solicitudes sensibles, cambios de pago, avisos legítimos, privacidad y límites. Las conexiones y consultas DNS se bloquean durante las pruebas. Las expectativas fijan la combinación de reglas y la puntuación.
+
+The [EML context suite](../tests/test_mail_context.py) generates messages in memory and runs them through the upload analyzer. Cases include HTML tables, nested MIME, transfer encodings, rewritten links, sensitive requests, changed payment instructions, legitimate notices, privacy and limits. Tests block connections and DNS queries and check the exact rules and scores.
 
 [Resultados esperados / Expected results](../tests/fixtures/synthetic/expected.json) · [Pruebas adicionales / Additional tests](../tests/test_signals.py)
 

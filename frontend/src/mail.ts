@@ -19,6 +19,7 @@ export type MailPreview = {
       | "break";
     text: string;
     target?: string;
+    embedded?: string;
   }[];
   plain: string;
   files: string[];
@@ -84,6 +85,36 @@ export const labels: Record<string, string> = {
   completed: t("Completado", "Completed"),
   partial: t("Parcial", "Partial"),
   failed: t("Fallo", "Failed"),
+  SECRET_REPLY: t(
+    "Petición de contraseña o código de acceso",
+    "Request to share a password or access code",
+  ),
+  PAYMENT_CHANGE: t(
+    "Cambio de cuenta bancaria para un pago",
+    "Request to change payment details",
+  ),
+  EXTERNAL_ACCOUNT: t(
+    "Acceso a la cuenta en otro dominio",
+    "Account access on another domain",
+  ),
+  ACCOUNT_THREAT: t(
+    "Aviso de bloqueo o caducidad con acceso externo",
+    "Lockout or expiry warning with an external sign-in link",
+  ),
+  SENDER_LOOKALIKE: t(
+    "El dominio de acceso se parece al del remitente",
+    "Sign-in domain resembles the sender’s domain",
+  ),
+  MIXED_SCRIPT: t("Un dominio mezcla alfabetos", "Mixed alphabets in a domain"),
+  EXTERNAL_FORM: t(
+    "Formulario de datos sensibles con destino externo",
+    "Sensitive form with an external destination",
+  ),
+  AUTO_REDIRECT: t("Redirección automática en HTML", "Automatic HTML redirect"),
+  "Embedded URL": t("Destino incluido", "Embedded destination"),
+  "bank details": t("Datos bancarios", "Bank details"),
+  password: t("Contraseña", "Password"),
+  credentials: t("Credenciales", "Credentials"),
   REPLY_DOMAIN: t(
     "La respuesta se dirige a otro dominio",
     "Replies go to another domain",

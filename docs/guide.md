@@ -36,9 +36,9 @@ Keep the HttpOnly, SameSite Strict cookie from the first upload or example for s
 
 Estados / States · `queued → running → completed / partial / failed`. Un fallo deja nivel y puntos a null. Borrar cancela eliminando la fila. Failure leaves level and score null. Deletion cancels by removing the row.
 
-Con el motor `0.2.1`, la ausencia de cuerpo legible añade `no_body` a `coverage`. Cuando tampoco hay señales puntuables, el estado es `partial`, el nivel es `unassessed` y la puntuación es `null`. Puedes consultar el informe y filtrar con `level=unassessed`. Las señales observadas, por ejemplo en las cabeceras, conservan sus puntos. La búsqueda por asunto admite diferencias de mayúsculas y tildes.
+Desde la versión `0.2.1` del motor, la ausencia de cuerpo legible añade `no_body` a `coverage`. Cuando tampoco hay señales puntuables, el estado es `partial`, el nivel es `unassessed` y la puntuación es `null`. Puedes consultar el informe y filtrar con `level=unassessed`. Las señales observadas, por ejemplo en las cabeceras, conservan sus puntos. La búsqueda por asunto admite diferencias de mayúsculas y tildes.
 
-With engine `0.2.1`, a missing or unreadable body adds `no_body` to `coverage`. If no scoring rule fires, the status is `partial`, the level is `unassessed` and the score is `null`. Reports remain available and you can filter by `level=unassessed`. Observed signals, such as a header mismatch, retain their points. Subject search ignores case and diacritics.
+Since engine version `0.2.1`, a missing or unreadable body adds `no_body` to `coverage`. If no scoring rule fires, the status is `partial`, the level is `unassessed` and the score is `null`. Reports remain available and you can filter by `level=unassessed`. Observed signals, such as a header mismatch, retain their points. Subject search ignores case and diacritics.
 
 ## Vista de lectura / Reading pane
 
@@ -54,7 +54,11 @@ En los enlaces web interpretables, el fragmento de lectura incluye `target` con 
 
 For supported web links, the reading fragment includes a defanged hostname in `target`. Select the magnifying glass or press Enter to inspect it. Press Escape while focused on the button to close it. The inspector omits credentials, ports, paths, queries and fragments. It performs no DNS lookup and follows no redirects. When a linked image has no link text, `LABEL_TARGET` also compares a domain in its alt text with the destination domain. Expanding the message keeps the same preview length limits.
 
-## v2
+## v3
+
+La vista temporal puede contener datos privados. En el asunto abreviado para historial e informes se ocultan secuencias de 4 a 10 dígitos, incluso con espacios o guiones, cuando van acompañadas de indicadores como «código», «OTP» o «PIN». Revisa el informe antes de compartirlo. Este filtro no anonimiza todos los datos personales.
+
+The temporary preview may contain private data. In the shortened subject for history and reports, numbers of 4 to 10 digits, including spaces or hyphens, are masked when the subject includes markers such as “code”, “OTP” or “PIN”. Check reports before sharing. This filter cannot anonymize all personal data.
 
 | ID | Puntos / Points | Señal / Signal |
 |---|---:|---|
@@ -71,14 +75,30 @@ For supported web links, the reading fragment includes a defanged hostname in `t
 | USERINFO_LINK | 30 | Datos de usuario en el enlace / User information in URL |
 | IP_LINK | 15 | Destino de red expresado como IP / Literal IP destination |
 | SENDER_SUBDOMAIN | 35 | Dominio del remitente incrustado en otro dominio / Sender domain embedded in another hostname |
+| SECRET_REPLY | 60 | Petición explícita de compartir una contraseña, credenciales, PIN o código / Explicit request to share a password, credentials, PIN or access code |
+| PAYMENT_CHANGE | 50 | Instrucción de cambiar los datos bancarios de un pago / Instructions to change bank details for a payment |
+| EXTERNAL_ACCOUNT | 30 | Enlace de acceso o verificación fuera del dominio del remitente / Sign-in or verification link outside the sender’s domain |
+| ACCOUNT_THREAT | 25 | Acceso externo combinado con bloqueo, suspensión o caducidad / External sign-in paired with a lockout, suspension or expiry warning |
+| SENDER_LOOKALIKE | 25 | Dominio de acceso externo a una edición del remitente / External sign-in domain one edit away from the sender’s domain |
+| MIXED_SCRIPT | 25 | Al menos dos alfabetos entre latino, griego y cirílico en una misma etiqueta / A label mixes at least two of Latin, Greek and Cyrillic |
+| EXTERNAL_FORM | 45 | Formulario con campos sensibles y destino externo al remitente / Sensitive form with a destination outside the sender’s domain |
+| AUTO_REDIRECT | 25 | Redirección web mediante meta refresh en HTML / HTML meta refresh to a web destination |
+
+El motor 0.3.0 conserva los pesos de las trece reglas anteriores. Las reglas de texto buscan combinaciones en castellano e inglés y descartan negaciones frecuentes. La similitud con el remitente exige un enlace de acceso, el mismo sufijo y etiquetas de al menos seis caracteres ASCII. Admite una inserción, eliminación, sustitución o intercambio adyacente. Un servicio externo de inicio de sesión legítimo puede generar una señal. Los resultados antiguos conservan su versión original.
+
+Engine 0.3.0 keeps the previous thirteen rule weights. Text rules match combinations in Spanish and English and exclude common negations. Sender similarity requires an account link, the same suffix and labels of at least six ASCII characters. It allows a single insertion, deletion, substitution or adjacent transposition. Legitimate external sign-in providers can trigger a finding. Historical results retain their original version.
+
+La inspección de URL reconoce envoltorios HTTPS de [Microsoft Safe Links](https://learn.microsoft.com/en-us/defender-office-365/safe-links-about) y enlaces `/url` de Google con un destino explícito. Lee hasta dos niveles sin red y muestra el intermediario y el host incluido. Un parámetro ambiguo no sirve para reconstruir el destino. El motor limita el examen a 500 URL de hasta 8192 caracteres. No determina la última página de una cadena de redirecciones.
+
+The URL inspector recognizes HTTPS wrappers from Microsoft Safe Links and Google `/url` links with an explicit destination. It reads up to two layers offline and displays the wrapper and embedded host. Ambiguous parameters are ignored. The engine examines up to 500 URLs of at most 8,192 characters each. It cannot determine the final page of a redirect chain.
 
 Una suma por regla, máximo 100. Bajo 0–24, medio 25–49, alto 50–79, crítico 80–100. Heurística sin calibración probabilística. Configura `BRANDS` en worker con dominios separados por comas. La similitud de texto no cubre todos los homógrafos. Los MSG se marcan parciales. Se omiten RTF y adjuntos incrustados complejos. [RFC 8601](https://www.rfc-editor.org/rfc/rfc8601) explica los límites de confianza. No se verifican firmas ni DNS.
 
 Count each rule once, capped at 100. Low 0–24, medium 25–49, high 50–79, critical 80–100. This heuristic has no probability calibration. Set worker `BRANDS` to comma-separated domains. String similarity misses some homoglyphs. MSG is partial. RTF and complex embedded objects are omitted. See RFC 8601 above for trust boundaries. Signatures and DNS are not verified.
 
-La v2 revisa las dos alternativas MIME, HTML adjunto, cabeceras de mensajes adjuntos y códigos QR en imágenes compatibles. Cada mensaje reenviado como adjunto se compara con su propio remitente. El apartado de autenticación corresponde al mensaje exterior. Un PDF identificado por firma, un archivo comprimido o una invitación de calendario pueden tener cobertura parcial. El motor no conoce las intenciones del remitente. Una plataforma legítima puede cambiar la dirección de respuesta.
+La v3 revisa las alternativas MIME, HTML adjunto, mensajes adjuntos y códigos QR en imágenes compatibles. Reconoce también EML adjuntos como datos binarios y mensajes encapsulados en Base64. Cada mensaje adjunto se compara con su propio remitente. La autenticación corresponde al mensaje exterior. Un PDF identificado por firma, un archivo comprimido o una invitación de calendario pueden tener cobertura parcial. El motor no conoce las intenciones del remitente. Una plataforma legítima puede cambiar la dirección de respuesta.
 
-Version 2 checks both MIME alternatives, attached HTML, headers of attached emails and QR codes in supported images. Each attached email is compared with its own sender. Authentication refers to the outer message. Signature-identified PDFs, archives or calendar invitations may have partial coverage. Sender intent is unknown. A legitimate platform may change the reply address.
+Version 3 checks MIME alternatives, attached HTML, attached messages and QR codes in supported images. It also recognizes attached EML files with binary content types and Base64-encoded nested messages. Each attached email is compared with its own sender. Authentication refers to the outer message. Signature-identified PDFs, archives or calendar invitations may have partial coverage. Sender intent is unknown. A legitimate platform may change the reply address.
 
 ## Integraciones / Integrations
 

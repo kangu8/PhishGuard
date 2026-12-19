@@ -121,6 +121,10 @@ def pdf(data, english):
             return code
         return {
             "low": "bajo",
+            "bank details": "Datos bancarios",
+            "password": "Contraseña",
+            "credentials": "Credenciales",
+            "Embedded URL": "Destino incluido",
             "medium": "medio",
             "high": "alto",
             "critical": "crítico",
@@ -178,13 +182,13 @@ def pdf(data, english):
         if reason:
             line(reason, prose=True)
         for value in f["evidence"]:
-            line(value)
+            line(localized(value))
         y -= 5
     line(labels["auth"], True, keep=16)
     line(", ".join(data["authentication"]) or "-")
     line(labels["indicators"], True, keep=16)
     for i in data["indicators"]:
-        line(i["source"] + "   " + i["value"])
+        line(localized(i["source"]) + "   " + i["value"])
     line(labels["attachments"] + " / QR", True, keep=30)
     if not data["attachments"] and not data["qr"]:
         line("-")

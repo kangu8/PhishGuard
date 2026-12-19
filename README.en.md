@@ -24,6 +24,8 @@ Open [local PhishGuard](http://127.0.0.1:8080/) and select **EN**. Drop a messag
 
 Select a link marked with a magnifying glass to inspect its destination without visiting it. For long emails, select **Expand message**. If the body is unreadable and no rule finds evidence, the result is **Unassessed**. Try saving a complete copy of the original and scanning it again.
 
+In this [rewritten link example](docs/assets/wrapped-1440.png), the magnifying glass reveals the intermediary and the embedded domain. A sign-in request on a different domain from the sender adds 30 points and an account suspension warning adds 25. The 55-point total indicates high risk. To apply new rules to an email in your history, upload the original file again.
+
 ## What stays on your computer
 
 | Data | Local handling |

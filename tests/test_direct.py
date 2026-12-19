@@ -54,6 +54,32 @@ def test_direct_upload_is_private(local):
     assert c.delete(path).is_success
 
 
+def test_v2_history_and_reports_keep_original_score(local):
+    c, other = local
+    message = EmailMessage()
+    message["From"] = "lab@taller.example"
+    message["Subject"] = "Cuenta suspendida"
+    message.set_content(
+        '<a href="https://otro.example">Verificar cuenta</a>', subtype="html"
+    )
+    raw = message.as_bytes()
+    key = c.post("analyses", files={"file": ("saved.eml", raw)}).json()["id"]
+    current = analyze(raw, "eml")
+    assert current["score"] == 55
+    previous = dict(
+        current, engine="0.2.1", ruleset="v2", score=0, level="low", findings=[]
+    )
+    db.execute("update jobs set engine='0.2.1', ruleset='v2' where id=:key", key=key)
+    assert jobs.finish({"id": key}, previous)
+    path = "analyses/" + key
+    for uri in (path, path + "/report?format=json&lang=en"):
+        saved = c.get(uri).json()
+        assert (saved["engine"], saved["ruleset"]) == ("0.2.1", "v2")
+        assert (saved["score"], saved["level"], saved["findings"]) == (0, "low", [])
+        assert other.get(uri).status_code == 404
+    assert c.get("analyses").json()["items"][0]["score"] == 0
+
+
 def test_html_attachment():
     m = EmailMessage()
     m["From"] = "lab@one.example"
