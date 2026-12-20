@@ -23,12 +23,14 @@ flowchart LR
 |---|---|---|
 | GET | /health/live, /health/ready | Vida y modo local / Liveness and local mode |
 | POST | /examples/{key} | form, qr, filename, calendar, account → 202 + Location |
-| POST | /analyses | multipart file · EML, MSG, PDF → 202 + Location |
+| POST | /analyses | multipart file · EML, MSG, PDF, PNG, JPEG, WebP → 202 + Location |
 | POST | /links | JSON `{"url":"https://lab.example/"}` → 202 + Location |
-| GET | /analyses | q, start, end, status, level, format, page · 20 por página / per page |
+| GET | /analyses | q, start, end, status, level, format, review, campaign, page · 20 por página / per page |
 | GET, DELETE | /analyses/{id} | Detalle con lang=es o en para las explicaciones, o borrado / Detail with lang=es or en for explanations, or deletion |
 | GET | /analyses/{id}/report?format=pdf&lang=en | pdf, json · es, en · csv (IOC) |
 | GET, POST | /analyses/{id}/enrich?provider=ollama | Vista previa y confirmación / Preview and confirmation |
+| PUT | /analyses/{id}/review | JSON `{"label":"fraud"}` · legitimate, suspicious, fraud, "" |
+| POST | /selection/export, /selection/delete | JSON `{"ids":["…"]}` · 1–20 |
 | GET | /stats?start=0 | UTC Unix · solo el navegador actual / current browser only |
 
 Al enviar el primer archivo o ejemplo, conserva la cookie HttpOnly y SameSite Strict para las siguientes peticiones. El servidor usa su resumen para limitar el historial, los informes y el borrado. Cada POST renueva la cookie durante 30 días. La retención de resultados se aplica por separado. Quien comparta perfil de navegador compartirá el acceso. La API local excluye las rutas de alta, usuarios, permisos compartidos y administración. No se asignan al primer visitante resultados de cuentas anteriores.
@@ -55,20 +57,36 @@ En los enlaces web interpretables, el fragmento de lectura incluye `target` con 
 
 For supported web links, the reading fragment includes a defanged hostname in `target`. Select the magnifying glass or press Enter to inspect it. Press Escape while focused on the button to close it. The inspector omits credentials, ports, paths, queries and fragments. It performs no DNS lookup and follows no redirects. When a linked image has no link text, `LABEL_TARGET` also compares a domain in its alt text with the destination domain. Expanding the message keeps the same preview length limits.
 
-## v4
+## v5
 
-El motor 0.4.0 conserva los 21 pesos de v3. La [lista local de dominios](../processor/identity.py) contiene referencias para Microsoft, Google, Amazon, PayPal, Apple, Netflix y Dropbox. Es incompleta. Un intermediario o un dominio regional pueden generar falsos positivos. Una coincidencia de dominio no acredita al remitente.
+La versión 0.5.0 mantiene los pesos de las 27 reglas anteriores y añade tres combinaciones. Un enlace con una URL completa como etiqueta suma 15 puntos adicionales cuando remitente, etiqueta y destino tienen tres dominios distintos. Un acceso externo oculto en HTML añade 25. Las marcas invisibles en el servidor suman 20. Se amplían las peticiones de credenciales y los cambios de beneficiario. Un aviso rutinario de caducidad de contraseña con un botón genérico de inicio de sesión, sin indicación de urgencia, conserva el aviso de acceso externo sin sumar automáticamente bloqueo.
 
-Engine 0.4.0 keeps the 21 weights from v3. The [local domain list](../processor/identity.py) covers Microsoft, Google, Amazon, PayPal, Apple, Netflix and Dropbox. It is incomplete. Intermediaries and regional domains can trigger false positives. A matching domain does not authenticate the sender.
+Version 0.5.0 keeps all 27 previous weights and adds three signals. A full URL as a link label adds 15 points when the sender, label and target use three different domains. A hidden external sign-in adds 25. Invisible host characters add 20. The engine recognizes additional credential requests and beneficiary changes. A routine password expiry notice with a generic sign-in button and no urgency retains the external access finding without automatically adding lockout points.
+
+La [lista de referencia](../processor/identity.py) incluye 15 marcas y organismos. Se comparan variantes visuales y alfabetos. Los dominios regionales, proveedores externos y comunicaciones de formación pueden producir falsos positivos. Una coincidencia de dominio no demuestra autenticidad. Las cabeceras SPF, DKIM y DMARC son declaraciones sin verificar. La interfaz señala discrepancias entre resultados de un mismo método. No influyen en la puntuación.
+
+The [reference list](../processor/identity.py) includes 15 brands and public bodies. The engine compares visual variants and scripts. Regional domains, service providers and training material can produce false positives. A domain match does not establish authenticity. SPF, DKIM and DMARC headers contain unverified claims. The interface flags conflicting results for each method. These claims do not affect scoring.
+
+### Capturas y páginas escaneadas / Screenshots and scanned pages
+
+PNG, JPG y WebP admiten 5 MiB y 12 megapíxeles. En PDF se intenta leer texto de imágenes compatibles de al menos 40 000 píxeles en páginas con menos de 20 caracteres extraíbles. Tesseract recibe píxeles locales por entrada estándar. Se usan modelos de español e inglés con un máximo de cuatro lecturas, cinco segundos por imagen y un plazo conjunto de 15 segundos para OCR por trabajo. Se procesan hasta 16 000 caracteres por lectura. No se guarda la transcripción. Un documento escaneado puede contener texto ilegible, imágenes anidadas o varias capas que el motor no combine. La cobertura se indica como parcial.
+
+PNG, JPEG and WebP files are limited to 5 MiB and 12 megapixels. PDF OCR targets supported images of at least 40,000 pixels on pages with fewer than 20 extractable characters. Tesseract receives local pixels over standard input. Spanish and English models process up to four images, with five seconds per image and a shared 15-second OCR deadline per job. Each read is limited to 16,000 characters. The transcript is not stored. Scans may have unreadable text, nested images or layers that the engine cannot combine. Coverage is partial.
+
+### Historial / History
+
+Las coincidencias exactas usan SHA-256. El filtro por destino agrupa correos con al menos 50 puntos y dos huellas distintas que comparten el primer destino detectado, con preferencia por el incluido en enlaces reescritos. Es una pista de posible campaña. No demuestra un origen común. La búsqueda admite dominios e IP con o sin neutralizar y fragmentos de hash desde ocho caracteres. Las valoraciones privadas se eliminan con el análisis. La selección opera sobre un máximo de 20 resultados del propietario y comprueba todos los permisos antes de borrar. La exportación conjunta devuelve JSON sin vistas temporales.
+
+Exact matches use SHA-256. Shared destinations group emails scoring at least 50 with distinct hashes and the same first detected destination, preferring embedded targets from rewritten URLs. This is a lead for investigating a possible campaign, not proof of a shared origin. Search accepts plain and defanged domains or IPs and hash fragments of at least eight characters. Private labels disappear with their scan. Selection handles up to 20 results owned by the caller and checks the entire selection before deletion. Bulk JSON excludes temporary previews.
 
 ### Archivos, enlaces y exportación / Files, links and exports
 
 - **ES** · El navegador envía hasta ocho archivos, uno por petición. Cada uno tiene un ID y un resultado propios. La cola admite ocho trabajos activos en total y devuelve 429 si se llena. El límite es de 10 MiB por EML o MSG y de 5 MiB por PDF independiente. El historial muestra el dominio neutralizado de una URL o una referencia corta al hash del PDF. El CSV agrupa indicadores por tipo, origen y valor, sin direcciones completas. El panel de estadísticas resume los últimos 7 o 30 días UTC del perfil, con independencia de los filtros del listado.
 - **EN** · The browser submits up to eight files, one per request. Each has a separate ID and result. The queue accepts eight active jobs in total and returns 429 when full. EML and MSG files are limited to 10 MiB each and standalone PDFs to 5 MiB. History shows the defanged URL domain or a short PDF hash reference. CSV exports deduplicate indicators by type, source and value and omit full URLs. History statistics cover the profile’s last 7 or 30 UTC days independently of list filters.
 
-El análisis de URL acepta HTTP y HTTPS, hasta 8192 caracteres. No visita la página ni comprueba su reputación. Para los PDF se inspeccionan hasta tres documentos por mensaje, de hasta 5 MiB cada uno. Por documento se leen hasta diez páginas, 30 000 caracteres y 100 anotaciones por página, y ocho imágenes rasterizadas compatibles con un presupuesto conjunto de 12 megapíxeles. La lectura usa los [límites de pypdf](https://pypdf.readthedocs.io/en/stable/user/security.html) en el proceso aislado. No se renderizan páginas, se hace OCR ni se ejecutan acciones. La cobertura de URL y PDF es parcial. Un PDF ilegible sin señales deja el resultado sin evaluar.
+El análisis de URL acepta HTTP y HTTPS, hasta 8192 caracteres. No visita la página ni comprueba su reputación. Para los PDF se inspeccionan hasta tres documentos por mensaje, de hasta 5 MiB cada uno. Por documento se leen hasta diez páginas, 30 000 caracteres y 100 anotaciones por página, y ocho imágenes rasterizadas compatibles con un presupuesto conjunto de 12 megapíxeles. La lectura usa los [límites de pypdf](https://pypdf.readthedocs.io/en/stable/user/security.html) en el proceso aislado. No se renderizan páginas ni se ejecutan acciones. La cobertura de URL y PDF es parcial. Un PDF ilegible sin señales deja el resultado sin evaluar.
 
-URL checks accept HTTP and HTTPS up to 8,192 characters. They do not visit the page or check its reputation. Up to three PDFs per message are inspected, each at most 5 MiB. Each document is limited to ten pages, 30,000 characters and 100 annotations per page, and eight supported raster images totaling at most 12 megapixels. The isolated worker uses pypdf limits. It does not render pages, perform OCR or execute actions. URL and PDF coverage is partial. An unreadable PDF without scoring evidence leaves the result unassessed.
+URL checks accept HTTP and HTTPS up to 8,192 characters. They do not visit the page or check its reputation. Up to three PDFs per message are inspected, each at most 5 MiB. Each document is limited to ten pages, 30,000 characters and 100 annotations per page, and eight supported raster images totaling at most 12 megapixels. The isolated worker uses pypdf limits. It does not render pages or execute actions. URL and PDF coverage is partial. An unreadable PDF without scoring evidence leaves the result unassessed.
 
 La vista temporal puede contener datos privados. En el asunto abreviado para historial e informes se ocultan secuencias de 4 a 10 dígitos, incluso con espacios o guiones, cuando van acompañadas de indicadores como «código», «OTP» o «PIN». Revisa el informe antes de compartirlo. Este filtro no anonimiza todos los datos personales.
 
@@ -97,6 +115,9 @@ The temporary preview may contain private data. In the shortened subject for his
 | MIXED_SCRIPT | 25 | Al menos dos alfabetos entre latino, griego y cirílico en una misma etiqueta / A label mixes at least two of Latin, Greek and Cyrillic |
 | EXTERNAL_FORM | 45 | Formulario con campos sensibles y destino externo al remitente / Sensitive form with a destination outside the sender’s domain |
 | AUTO_REDIRECT | 25 | Redirección web mediante meta refresh en HTML / HTML meta refresh to a web destination |
+| THIRD_DOMAIN | 15 | Tres dominios distintos / Three unrelated domains |
+| HIDDEN_LOGIN | 25 | Acceso oculto en HTML / Hidden sign-in link |
+| INVISIBLE_HOST | 20 | Caracteres invisibles en el servidor / Invisible characters in host |
 | BRAND_SENDER | 25 | Marca en el nombre y dominio ajeno a la lista local / Brand display name with a domain outside the reference list |
 | BRAND_DOMAIN | 35 | Dominio que reproduce una marca o una variante cercana / Domain with a brand name or similar spelling |
 | GIFT_CODE | 60 | Comprar tarjetas regalo y compartir códigos / Buy gift cards and share codes |

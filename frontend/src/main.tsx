@@ -400,8 +400,8 @@ function App() {
                         "Paste a link to inspect its domain without opening the page.",
                       )
                     : t(
-                        "Arrastra hasta 8 correos o PDF para revisar sus enlaces y adjuntos.",
-                        "Drop up to 8 emails or PDFs to inspect links and attachments.",
+                        "Arrastra hasta 8 correos, PDF o capturas de pantalla.",
+                        "Drop up to 8 emails, PDFs or screenshots.",
                       )}
                 </p>
                 <input
@@ -409,7 +409,7 @@ function App() {
                   ref={file}
                   type="file"
                   multiple
-                  accept=".eml,.msg,.pdf"
+                  accept=".eml,.msg,.pdf,.png,.jpg,.jpeg,.webp"
                   onChange={(e) => {
                     const files = Array.from(e.currentTarget.files || []);
                     e.currentTarget.value = "";
@@ -467,7 +467,7 @@ function App() {
                         {busy
                           ? t("Enviando…", "Uploading…")
                           : drag
-                            ? t("Suelta el correo", "Drop email")
+                            ? t("Suelta los archivos", "Drop files")
                             : t("Elegir archivos", "Choose files")}
                       </span>
                     </button>
@@ -497,7 +497,8 @@ function App() {
                   </button>
                 ) : (
                   <small className="formats">
-                    EML / MSG · 10 MiB &nbsp; &nbsp; PDF · 5 MiB
+                    <span>EML / MSG · 10 MiB</span>{" "}
+                    <span>PDF / PNG / JPG / WebP · 5 MiB</span>
                   </small>
                 )}
               </div>

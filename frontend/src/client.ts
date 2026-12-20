@@ -5,12 +5,12 @@ export const messages: Record<number, string> = {
     "That analysis is unavailable in this browser. You can upload it again.",
   ),
   413: t(
-    "El límite es de 10 MiB por correo y 5 MiB por PDF.",
-    "The limit is 10 MiB per email and 5 MiB per PDF.",
+    "El límite es de 10 MiB por correo y 5 MiB por PDF o imagen.",
+    "The limit is 10 MiB per email and 5 MiB per PDF or image.",
   ),
   415: t(
-    "Elige un archivo .eml, .msg o .pdf.",
-    "Select an .eml, .msg or .pdf file.",
+    "Elige un archivo .eml, .msg, .pdf, PNG, JPG o WebP.",
+    "Select an .eml, .msg, .pdf, PNG, JPG or WebP file.",
   ),
   422: t(
     "El archivo está vacío o no se puede leer.",

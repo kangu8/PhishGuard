@@ -2,6 +2,10 @@
 
 ## Castellano
 
+En Windows, tras instalar Docker Desktop y extraer el ZIP, haz doble clic en `PhishGuard.cmd`. Espera a que se abra el navegador. Si prefieres usar la terminal, sigue los pasos que hay a continuación.
+
+En Linux y macOS abre la terminal en la carpeta extraída. Comprueba que `docker compose version` funciona y continúa en el paso 3. No necesitas instalar Tesseract por separado.
+
 1. Si usas Windows, instala y abre [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Espera a que termine de arrancar y usa contenedores Linux. Para otros sistemas, consulta la [instalación de Compose](https://docs.docker.com/compose/install/). La primera compilación requiere conexión.
 2. Extrae el ZIP en una carpeta. En el explorador, busca el archivo `compose.yaml`. Abre la terminal en esa misma carpeta. En Windows puedes escribir `powershell` en la barra de direcciones del explorador y pulsar Intro.
 3. Ejecuta las órdenes de abajo. La primera comprueba que Compose está disponible. La segunda prepara la aplicación y la deja ejecutándose. La primera vez puede tardar varios minutos.
@@ -15,6 +19,10 @@ docker compose up -d --build --wait
 5. Para analizar un correo guarda el mensaje original como EML. Evita copiar solo su texto, ya que perderías cabeceras y destinos de enlaces. Para un lote, selecciona hasta ocho archivos en **Elegir archivos**. Si solo tienes una dirección, usa **Analizar URL** y pégala en el cuadro de la aplicación.
 
 ## English
+
+On Windows, install Docker Desktop, extract the ZIP and double-click `PhishGuard.cmd`. Wait for the browser to open. For a terminal installation, follow the steps below.
+
+On Linux and macOS open a terminal in the extracted folder. Check that `docker compose version` works and continue at step 3. Tesseract is included in the worker.
 
 1. On Windows, install and open [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Wait for it to start and use Linux containers. For other platforms, see [Compose installation](https://docs.docker.com/compose/install/). The first build requires internet access.
 2. Extract the ZIP and open a terminal in the folder containing `compose.yaml`. On Windows you can type `powershell` into File Explorer’s address bar and press Enter.

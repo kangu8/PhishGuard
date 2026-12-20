@@ -84,7 +84,7 @@ test("scan an imported multipart EML with a wrapped destination", async ({
   await page.getByText("JSON", { exact: true }).click();
   const bytes = require("fs").readFileSync(await (await download).path());
   const data = JSON.parse(bytes);
-  expect(data.ruleset).toBe("v4");
+  expect(data.ruleset).toBe("v5");
   expect(data.score).toBe(55);
   expect(data.labels.rules.EXTERNAL_ACCOUNT).toContain("proveedor");
   expect(bytes.toString()).not.toContain("private");
@@ -573,9 +573,9 @@ test("URL privacy, CSV, batch and statistics", async ({ page }, info) => {
   });
   expect(page.url()).not.toContain("private");
   await expect(page.locator("body")).not.toContainText("private");
-  await expect(page.locator(".difference mark").last()).toContainText(
-    "example",
-  );
+  const target = page.locator(".difference bdi").last();
+  await expect(target).toHaveText("paypal[.]example");
+  await expect(target.locator("mark")).toHaveText(["exa", "ple"]);
   await expect(page.locator(".tabs")).not.toContainText("Autenticación");
   const download = page.waitForEvent("download");
   await page.getByText("CSV", { exact: true }).click();
@@ -646,15 +646,110 @@ test("URL privacy, CSV, batch and statistics", async ({ page }, info) => {
   await page.locator(".batch a").click();
   await expect(page.locator(".mail-body mark")).toHaveText("password");
   await page.locator(".brand").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles(
-      Array.from({ length: 9 }, (_, i) => ({
-        name: i + ".eml",
-        mimeType: "message/rfc822",
-        buffer: Buffer.from("Test"),
-      })),
-    );
+  await page.locator("input[type=file]").setInputFiles(
+    Array.from({ length: 9 }, (_, i) => ({
+      name: i + ".eml",
+      mimeType: "message/rfc822",
+      buffer: Buffer.from("Test"),
+    })),
+  );
   await expect(page.getByRole("alert")).toContainText("8");
+  expect(issues).toEqual([]);
+});
+
+test("offline screenshot, evidence navigation and private review", async ({
+  page,
+}, info) => {
+  const origin = "http://127.0.0.1:8080";
+  const issues = [];
+  page.on("pageerror", (e) => issues.push(e.message));
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === origin)
+      return route.continue();
+    issues.push("network");
+    return route.abort();
+  });
+  async function shot(name) {
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: process.env.PG_CONTAINER
+        ? "/work/docs/assets/" + name + ".png"
+        : info.outputPath(name + ".png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+  }
+  await page.goto(origin);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 240;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 1024, 240);
+    ctx.font = "46px Arial";
+    ctx.fillStyle = "black";
+    ctx.fillText("Synthetic test", 36, 70);
+    ctx.fillText("Please send your password.", 36, 158);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const upload = page.locator("input[type=file]");
+  await upload.setInputFiles({
+    name: "sample.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(page.locator(".score strong")).toHaveText("60/100", {
+    timeout: 35000,
+  });
+  await expect(page.locator(".partial-note")).toContainText("OCR");
+  await expect(page.locator("body")).not.toContainText(
+    "Please send your password",
+  );
+  await shot("image-result");
+  await page.getByLabel("Mi valoración").selectOption("fraud");
+  await expect(page.locator(".review select")).toBeEnabled();
+  await page.locator(".brand").click();
+  await page.locator(".sample").last().click();
+  await expect(page.locator(".score strong")).toHaveText("55/100", {
+    timeout: 35000,
+  });
+  await page.locator(".toggle-mail").click();
+  await page
+    .locator("article")
+    .filter({ hasText: "EXTERNAL_ACCOUNT" })
+    .locator(".jump")
+    .click();
+  await expect(page.locator(".mail-link.flagged")).toBeFocused();
+  await expect(page.locator(".mail-target")).toBeVisible();
+  await shot("jump");
+  await page.locator(".brand").click();
+  await page.locator(".sample").last().click();
+  await expect(page.locator(".copies")).toContainText("2", { timeout: 35000 });
+  await page.getByRole("link", { name: "Historial", exact: true }).click();
+  await expect(page.locator(".row")).toHaveCount(3);
+  await expect(page.locator(".row").last()).toContainText("Fraude");
+  await page.getByLabel("Mi valoración").selectOption("fraud");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await page.getByLabel("Mi valoración").selectOption("");
+  await expect(page.locator(".row")).toHaveCount(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+  await page.getByRole("button", { name: "Toda la página" }).click();
+  await shot("selection-mobile");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  const saved = JSON.parse(
+    require("fs").readFileSync(await (await download).path(), "utf8"),
+  );
+  expect(saved).toHaveLength(3);
+  expect(saved.some((x) => x.owner || x.preview)).toBe(false);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(page.locator(".placeholder")).toBeVisible();
   expect(issues).toEqual([]);
 });

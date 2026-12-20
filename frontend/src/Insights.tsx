@@ -1,3 +1,4 @@
+import { compareDomains } from "./domains";
 import { useState, useEffect } from "react";
 import { BarChart3, ArrowRight } from "lucide-react";
 import { api, problem } from "./client";
@@ -136,23 +137,16 @@ export function Comparison({ value }: { value: string }) {
   if (parts.length !== 2 || !parts.every((x) => x.includes("[.]")))
     return <code>{labels[value] || value}</code>;
   const [a, b] = parts;
-  let start = 0,
-    end = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  while (
-    end < Math.min(a.length, b.length) - start &&
-    a[a.length - end - 1] === b[b.length - end - 1]
-  )
-    end++;
+  const changes = compareDomains(a, b);
   return (
     <code className="difference" dir="ltr">
-      {parts.map((word, i) => (
+      {parts.map((_, i) => (
         <span key={i}>
           {i === 1 && <ArrowRight aria-hidden="true" />}
           <bdi>
-            {word.slice(0, start)}
-            <mark>{word.slice(start, word.length - end)}</mark>
-            {word.slice(word.length - end)}
+            {changes[i].map((p, j) =>
+              p.changed ? <mark key={j}>{p.text}</mark> : p.text,
+            )}
           </bdi>
         </span>
       ))}
@@ -198,6 +192,21 @@ export function riskNote(job: Job) {
       "El adjunto podría ejecutar un programa. Déjalo cerrado y confirma el envío.",
       "The attachment could run a program. Keep it closed and verify the sender.",
     );
+  if (has("LABEL_TARGET", "THIRD_DOMAIN", "INVISIBLE_HOST", "HIDDEN_LOGIN"))
+    return t(
+      "El destino podría ser engañoso. Busca el servicio por tu cuenta y evita el enlace.",
+      "The destination may be misleading. Find the service independently and avoid the link.",
+    );
+  if (job.format === "image")
+    return job.score == null
+      ? t(
+          "Prueba con una captura más nítida. No se pudo evaluar el contenido.",
+          "Try a clearer screenshot. The content could not be assessed.",
+        )
+      : t(
+          "Comprueba los datos fuera de la captura. El reconocimiento de texto puede cometer errores.",
+          "Check the details independently. Text recognition can make mistakes.",
+        );
   if (job.format === "url")
     return t(
       "Solo se examinó la dirección. El contenido de la página sigue sin verificar.",

@@ -15,6 +15,10 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 EXCHANGE=/exchange DAT
 USER 10001:10001
 COPY scoring.py ./
 FROM runtime AS worker
+USER root
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-spa
+ENV OMP_THREAD_LIMIT=1
+USER 10001:10001
 COPY processor/ processor/
 CMD ["python","-m","processor.worker"]
 FROM runtime AS api

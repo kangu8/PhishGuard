@@ -14,6 +14,18 @@ BRANDS = {
         "office.com",
         "microsoft365.com",
     ),
+    "santander": ("bancosantander.es", "santander.com", "santander.co.uk"),
+    "bbva": ("bbva.es", "bbva.com", "bbva.mx"),
+    "caixabank": ("caixabank.es", "caixabank.com"),
+    "correos": ("correos.es", "correos.com"),
+    "dhl": ("dhl.com", "dhl.de", "dhl.es"),
+    "fedex": ("fedex.com",),
+    "agencia tributaria": (
+        "agenciatributaria.gob.es",
+        "aeat.es",
+        "agenciatributaria.es",
+    ),
+    "dgt": ("dgt.es",),
     "paypal": ("paypal.com", "paypal.es", "paypal.co.uk", "paypalobjects.com"),
     "google": (
         "google.com",
@@ -54,17 +66,34 @@ def claimed_brand(display, sender, source, hit):
             )
 
 
+def skeleton(label):
+    try:
+        display = label.encode("ascii").decode("idna")
+    except UnicodeError:
+        display = label
+    return normalized(display).translate(
+        str.maketrans("01іаеорсху", "oli a e o p c x y".replace(" ", ""))
+    )
+
+
 def inspect_brand(host, registered, source, hit):
     if not registered or ":" in registered:
         return
     label = registered.partition(".")[0]
+    # Avoid accidental fuzzy matches on very short brand names.
     for brand, allowed in BRANDS.items():
+        brand = brand.replace(" ", "")
         if registered in allowed:
             continue
         if (
             brand == label
             or brand in re.split(r"[-.]", host)
             or similar_domain(brand + ".test", label + ".test")
+            or (
+                len(brand) >= 5
+                and skeleton(label) == skeleton(brand)
+                and label != brand
+            )
         ):
             hit(
                 "BRAND_DOMAIN",

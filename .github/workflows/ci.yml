@@ -50,6 +50,8 @@ jobs:
           uv run --frozen ruff format --check backend processor tests scoring.py
           uv run --frozen python -m pytest -q
           uv run --frozen bandit -r backend processor scoring.py -ll
+          uv run --frozen python infra/package_release.py "$RUNNER_TEMP/package"
+          (cd "$RUNNER_TEMP/package" && sha256sum --check SHA256SUMS.txt)
       - name: Test the running application in Chromium
         if: matrix.suite == 'browser'
         env:

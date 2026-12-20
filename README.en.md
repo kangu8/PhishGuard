@@ -4,11 +4,13 @@
 
 [Castellano](README.md) · [Download](https://github.com/kangu8/PhishGuard/releases/latest) · [Technical guide](docs/guide.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-PhishGuard analyzes **email, PDFs and links** on your computer. Read an EML message, compare a button's label with its destination and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
+PhishGuard analyzes **email, screenshots, PDFs and links** on your computer. Read an EML message, compare a button's label with its destination and see which findings raised the risk score. The worker runs offline. The reader blocks links, images and attachments.
 
 ![PhishGuard upload screen with a file picker and five sample emails](docs/assets/upload-en.png)
 
 ## Getting started
+
+On Windows with Docker Desktop installed, extract the ZIP and open **PhishGuard.cmd**. On Linux or macOS run the Compose command below.
 
 [Step-by-step guide](docs/start.md) · [Animated walkthrough](docs/assets/demo.gif) · [Test results](docs/validation.md)
 
@@ -18,11 +20,17 @@ You need Docker with Compose, Linux containers and port 8080 available. Extract 
 docker compose up -d --build --wait
 ```
 
-The first build downloads dependencies and compiles the QR reader. Once it finishes, open [PhishGuard](http://127.0.0.1:8080/) and select **EN**. Select **Choose files** for a batch of up to eight files. The limit is 10 MiB per EML or MSG file and 5 MiB per PDF. You can also try any of the five examples without creating an account.
+The first build downloads dependencies and compiles the QR reader. Once it finishes, open [PhishGuard](http://127.0.0.1:8080/) and select **EN**. Select **Choose files** for a batch of up to eight files. The limit is 10 MiB per EML or MSG file and 5 MiB per PDF or PNG, JPG or WebP image. You can also try any of the five examples without creating an account.
 
 If you only have a link, select **Check URL**. The worker inspects the address without visiting it. PDF coverage is partial and includes links and QR codes in supported images. **History** shows statistics for 7 or 30 days.
 
-When upgrading from 0.3.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
+To inspect a screenshot of a text message, select **Choose files**. The worker checks QR codes and extracts Spanish and English text with local OCR. Recognition may be incomplete. Reports exclude the image and transcript.
+
+[Screenshot analysis](docs/assets/image-result.png) · [Mobile selection](docs/assets/selection-mobile.png)
+
+Use **Show in email** to locate evidence in the protected view. Search history by domain, IP or SHA-256 hash, group messages by shared destination, identify duplicates and export or delete a selection. Your private assessment does not change the score.
+
+When upgrading from 0.4.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
 
 ## Reading a result
 
@@ -30,7 +38,7 @@ This [sample message](docs/assets/wrapped-1440.png) warns about an account suspe
 
 A sign-in request on a different domain adds **30 points**. The suspension warning adds **25**. The total of **55 out of 100** means high risk. External sign-in services can also be legitimate. Check the warning in the app you normally use.
 
-Each of the [27 rules](docs/guide.md) counts once. An unreadable message with no scoring evidence is **Unassessed**. A score of zero does not guarantee that an email is legitimate.
+Each of the [30 rules](docs/guide.md) counts once. An unreadable message with no scoring evidence is **Unassessed**. A score of zero does not guarantee that an email is legitimate.
 
 ## Privacy and history
 

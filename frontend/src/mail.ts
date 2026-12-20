@@ -27,6 +27,10 @@ export type MailPreview = {
 };
 
 export type Job = {
+  review?: string | null;
+  copies?: number;
+  campaign?: string;
+  related?: number;
   preview?: MailPreview | null;
   preview_ttl?: number;
   explanations?: Record<string, string>;
@@ -74,6 +78,12 @@ export const en =
 export const t = (es: string, eng: string) => (en ? eng : es);
 document.documentElement.lang = t("es", "en");
 export const labels: Record<string, string> = {
+  INVISIBLE_HOST: t(
+    "Caracteres invisibles en el servidor",
+    "Invisible characters in host",
+  ),
+  HIDDEN_LOGIN: t("Acceso oculto en HTML", "Hidden sign-in link"),
+  THIRD_DOMAIN: t("Tres dominios distintos", "Three unrelated domains"),
   BRAND_SENDER: t(
     "La marca y el remitente no coinciden",
     "Brand and sender mismatch",
@@ -99,7 +109,21 @@ export const labels: Record<string, string> = {
     "Transfer, urgency and secrecy",
   ),
   url_only: t("Solo estructura de la URL", "URL structure only"),
-  pdf_limited: t("PDF sin renderizar ni OCR", "PDF without rendering or OCR"),
+  ocr_partial: t("Texto estimado por OCR", "Text estimated by OCR"),
+  ocr_failed: t(
+    "OCR no disponible o fuera de plazo",
+    "OCR unavailable or timed out",
+  ),
+  ocr_empty: t("OCR sin texto legible", "No readable text from OCR"),
+  image_partial: t("Solo texto y QR de la imagen", "Image text and QR only"),
+  unreadable_image: t("Sin contenido interpretable", "No readable content"),
+  beneficiary: t("Cambio de beneficiario", "Beneficiary change"),
+  "PDF OCR": t("OCR en PDF", "PDF OCR"),
+  pdf_limited: t("PDF sin renderizar", "PDF not rendered"),
+  legitimate: t("Legítimo", "Legitimate"),
+  suspicious: t("Sospechoso", "Suspicious"),
+  fraud: t("Fraude", "Fraud"),
+
   pdf_error: t("No se pudo leer todo el PDF", "Incomplete PDF"),
   pdf_encrypted: t("PDF cifrado", "Encrypted PDF"),
   unreadable_pdf: t("PDF sin contenido legible", "Unreadable PDF"),

@@ -1,5 +1,23 @@
 # Cambios / Changes
 
+## 0.5.0 · En desarrollo / Unreleased
+
+### Castellano
+
+- El procesador lee capturas y códigos QR en PNG, JPG y WebP. También intenta leer páginas escaneadas de PDF compatibles. El OCR se ejecuta sin conexión en castellano e inglés.
+- El motor v5 reúne 30 reglas, amplía la detección de peticiones de credenciales y cambios de beneficiario y distingue accesos ocultos, caracteres invisibles y discrepancias entre tres dominios.
+- El lector salta a la evidencia y destaca caracteres distintos. El informe PDF resume el riesgo, la acción recomendada y los límites.
+- El historial permite valorar resultados, localizar duplicados y destinos compartidos y exportar o borrar una selección. La migración 002 conserva las puntuaciones anteriores.
+- Windows dispone de un lanzador. La integración continua genera el ZIP desde el commit comprobado y verifica su SHA-256.
+
+### English
+
+- The offline worker reads screenshots and QR codes in PNG, JPG and WebP files. Spanish and English OCR also runs on supported scanned PDF pages.
+- The v5 engine has 30 rules. Improved credential and payment requests detection includes changes of beneficiary. New signals cover hidden sign-ins, invisible characters and discrepancies across three domains.
+- The reader locates evidence and marks differing characters. PDF reports summarize risks, recommended action and limitations.
+- History supports private reviews, duplicates, shared destinations and bulk export or deletion. Migration 002 preserves previous scores.
+- Windows gets a launcher. CI builds a ZIP from the checked commit and verifies its SHA-256 digest.
+
 ## v0.4.0 · 2026-12-19
 
 ### Castellano

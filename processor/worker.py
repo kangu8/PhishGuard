@@ -52,7 +52,7 @@ if __name__ == "__main__":
         while True:
             for path in folder.glob("*"):
                 if (
-                    re.fullmatch(r"[0-9a-f]{48}\.(eml|msg|pdf|url)", path.name)
+                    re.fullmatch(r"[0-9a-f]{48}\.(eml|msg|pdf|image|url)", path.name)
                     and not path.is_symlink()
                 ):
                     try:

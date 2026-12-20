@@ -41,7 +41,7 @@ LIMITS = {
 IMAGE_FILTERS = {"/ASCII85Decode", "/DCTDecode", "/FlateDecode", "/ASCIIHexDecode"}
 
 
-def inspect_pdf(data, gaps, url, qr, requests):
+def inspect_pdf(data, gaps, url, qr, requests, ocr):
     """Callbacks accept transient text. Return whether any content was readable."""
     gaps.add("pdf_limited")
     if len(data) > 5242880:
@@ -106,6 +106,8 @@ def inspect_pdf(data, gaps, url, qr, requests):
                 if im is None or im.size != (width, height):
                     gaps.add("image")
                     continue
+                if len(text.strip()) < 20 and width * height >= 40000:
+                    readable = ocr(im, "PDF OCR") or readable
                 for code in islice(
                     zxingcpp.read_barcodes(
                         im.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode

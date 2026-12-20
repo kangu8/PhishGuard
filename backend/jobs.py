@@ -21,7 +21,7 @@ class Finding(BaseModel):
 class Attachment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     declared: str = Field(max_length=90)
-    observed: Literal["jpeg", "gif", "png", "html", "pdf", "zip", "unknown"]
+    observed: Literal["webp", "jpeg", "gif", "png", "html", "pdf", "zip", "unknown"]
     size: int = Field(ge=0, le=20971520)
     sha256: str = Field(pattern="^[a-f0-9]{64}$")
     pixels: list[int] | None = None
@@ -65,7 +65,7 @@ class Result(BaseModel):
 
 def clear(key):
     preview.forget(key)
-    for suffix in ("raw", "eml", "msg", "pdf", "url", "json", "part"):
+    for suffix in ("raw", "eml", "msg", "pdf", "image", "url", "json", "part"):
         (exchange / (key + "." + suffix)).unlink(missing_ok=True)
 
 

@@ -4,11 +4,13 @@
 
 [English](README.en.md) · [Descargar](https://github.com/kangu8/PhishGuard/releases/latest) · [Guía técnica](docs/guide.md) · [Seguridad](SECURITY.md) · [Licencia MIT](LICENSE)
 
-PhishGuard analiza **correos, PDF y enlaces** en tu equipo. Puedes leer un correo EML, comparar el texto de un botón con su destino y ver qué señales han elevado el riesgo. El procesador trabaja sin red. La vista del mensaje bloquea los enlaces, las imágenes y los adjuntos.
+PhishGuard analiza **correos, capturas, PDF y enlaces** en tu equipo. Puedes leer un correo EML, comparar el texto de un botón con su destino y ver qué señales han elevado el riesgo. El procesador trabaja sin red. La vista del mensaje bloquea los enlaces, las imágenes y los adjuntos.
 
 ![Pantalla de inicio con el selector de archivos y cinco ejemplos de correo](docs/assets/upload.png)
 
 ## Puesta en marcha
+
+En Windows, con Docker Desktop instalado, puedes extraer el ZIP y abrir **PhishGuard.cmd**. En Linux o macOS utiliza el comando de Compose de esta sección.
 
 [Guía paso a paso](docs/start.md) · [Demostración animada](docs/assets/demo.gif) · [Resultados de las pruebas](docs/validation.md)
 
@@ -18,13 +20,19 @@ Necesitas Docker con Compose, contenedores Linux y el puerto 8080 libre. Extrae 
 docker compose up -d --build --wait
 ```
 
-La primera compilación descarga dependencias y compila el lector de códigos QR. Cuando termine, abre [PhishGuard](http://127.0.0.1:8080/). Pulsa **Elegir archivos** para analizar hasta ocho archivos. El límite es de 10 MiB por EML o MSG y de 5 MiB por PDF. También puedes empezar con cualquiera de los cinco ejemplos, sin crear una cuenta.
+La primera compilación descarga dependencias y compila el lector de códigos QR. Cuando termine, abre [PhishGuard](http://127.0.0.1:8080/). Pulsa **Elegir archivos** para analizar hasta ocho archivos. El límite es de 10 MiB por EML o MSG y de 5 MiB por PDF o imagen PNG, JPG o WebP. También puedes empezar con cualquiera de los cinco ejemplos, sin crear una cuenta.
 
 Si solo tienes un enlace, pulsa **Analizar URL**. El motor revisa la dirección sin abrirla. Los PDF se examinan de forma parcial, incluyendo enlaces y códigos QR en imágenes compatibles. Desde **Historial** puedes consultar estadísticas de 7 o 30 días.
 
-Para actualizar desde la 0.3.0, haz una copia del volumen y conserva el nombre del proyecto de Compose. Los análisis guardados mantienen su puntuación. Si quieres aplicar las reglas nuevas, vuelve a cargar el original.
+Para actualizar desde la 0.4.0, haz una copia del volumen y conserva el nombre del proyecto de Compose. Los análisis guardados mantienen su puntuación. Si quieres aplicar las reglas nuevas, vuelve a cargar el original.
 
 ## Cómo interpretar un resultado
+
+Si recibiste una captura de SMS, carga la imagen con **Elegir archivos**. El procesador identifica códigos QR y extrae texto en castellano e inglés mediante OCR local. La lectura puede ser incompleta. La imagen y la transcripción no aparecen en los informes.
+
+[Ejemplo con una captura](docs/assets/image-result.png) · [Selección en el móvil](docs/assets/selection-mobile.png)
+
+En un correo selecciona **Ver en el correo** para localizar la evidencia en la vista protegida. En el historial puedes buscar dominios, IP y huellas SHA-256, agrupar mensajes que comparten destino, revisar duplicados y exportar o eliminar una selección. Tu valoración privada no cambia la puntuación.
 
 Este correo de prueba anuncia una suspensión y pide verificar la cuenta. Al pulsar la lupa junto a «Verificar cuenta» se ven dos dominios. El primero corresponde al servicio que reescribió el enlace. El segundo se ha extraído de la propia dirección, sin visitar la página.
 
@@ -32,7 +40,7 @@ Este correo de prueba anuncia una suspensión y pide verificar la cuenta. Al pul
 
 El acceso en otro dominio suma **30 puntos** y el aviso de suspensión añade **25**. Con **55 de 100**, el riesgo es alto. Un servicio de acceso externo también puede ser legítimo. Comprueba el aviso desde la aplicación que usas habitualmente.
 
-Cada una de las [27 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es ilegible y faltan señales, verás **Sin evaluar**. Un resultado de cero tampoco garantiza que el mensaje sea legítimo.
+Cada una de las [30 reglas](docs/guide.md) puntúa una sola vez. Si el cuerpo es ilegible y faltan señales, verás **Sin evaluar**. Un resultado de cero tampoco garantiza que el mensaje sea legítimo.
 
 ## Privacidad e historial
 

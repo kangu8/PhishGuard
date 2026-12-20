@@ -38,6 +38,56 @@ def indicators_csv(data):
     return out.getvalue()
 
 
+def assessment(data, english):
+    ids = {f["rule_id"] for f in data.get("findings", [])}
+    for rules, pair in [
+        (
+            {"PAYMENT_CHANGE", "PRIVATE_TRANSFER", "GIFT_CODE"},
+            (
+                "Posible desvío de fondos. Pausa el pago y confirma la petición por un canal conocido.",
+                "Possible payment diversion. Pause the payment and verify it through a known channel.",
+            ),
+        ),
+        (
+            {"SECRET_REPLY", "PASSWORD_FIELD", "CARD_REPLY", "EXTERNAL_FORM"},
+            (
+                "Posible robo de credenciales o datos de pago. No envíes códigos ni datos personales.",
+                "Possible credential or card theft. Do not send codes or personal details.",
+            ),
+        ),
+        (
+            {"ACTIVE_ATTACHMENT", "DOUBLE_EXTENSION"},
+            (
+                "Adjunto con riesgo de ejecución. Déjalo cerrado y verifica su origen.",
+                "Potentially executable file. Leave it closed and verify its origin.",
+            ),
+        ),
+        (
+            {"BRAND_DOMAIN", "BRAND_SENDER", "SENDER_LOOKALIKE", "DISPLAY_DOMAIN"},
+            (
+                "Posible suplantación. Comprueba el dominio fuera del mensaje.",
+                "Possible impersonation. Check the domain outside the message.",
+            ),
+        ),
+        (
+            {
+                "LABEL_TARGET",
+                "ACCOUNT_THREAT",
+                "HIDDEN_LOGIN",
+                "INVISIBLE_HOST",
+                "EXTERNAL_ACCOUNT",
+            },
+            (
+                "Destino que requiere revisión. Accede al servicio desde su aplicación habitual.",
+                "Destination needs review. Access the service through your usual app.",
+            ),
+        ),
+    ]:
+        if ids & rules:
+            return pair[int(english)]
+    return ""
+
+
 def describe(data, english):
     def tr(es, en):
         return en if english else es
@@ -50,20 +100,23 @@ def describe(data, english):
             "Autenticación declarada, sin verificar",
             "Declared authentication, unverified",
         ),
-        "recommendation": tr(
-            "Análisis local parcial. Comprueba el origen antes de continuar.",
-            "Partial offline scan. Verify the source before proceeding.",
-        )
-        if data.get("format") in ("url", "pdf")
-        or "unreadable_pdf" in data.get("coverage", [])
-        else tr(
-            "Falta el cuerpo legible del correo. Comprueba el mensaje por otro canal.",
-            "The email has no readable body. Check the message through another channel.",
-        )
-        if data.get("level") == "unassessed"
-        else tr(
-            "Verifica al remitente por otro canal. La puntuación no garantiza seguridad.",
-            "Verify the sender independently. The score cannot guarantee safety.",
+        "recommendation": assessment(data, english)
+        or (
+            tr(
+                "Análisis local parcial. Comprueba el origen antes de continuar.",
+                "Partial offline scan. Verify the source before proceeding.",
+            )
+            if data.get("format") in ("url", "pdf", "image")
+            or "unreadable_pdf" in data.get("coverage", [])
+            else tr(
+                "Falta el cuerpo legible del correo. Comprueba el mensaje por otro canal.",
+                "The email has no readable body. Check the message through another channel.",
+            )
+            if data.get("level") == "unassessed"
+            else tr(
+                "Verifica al remitente por otro canal. La puntuación no garantiza seguridad.",
+                "Verify the sender independently. The score cannot guarantee safety.",
+            )
         ),
         "evidence": tr("Evidencias", "Evidence"),
         "indicators": tr("Indicadores", "Indicators"),
@@ -146,6 +199,20 @@ def pdf(data, english):
             y -= step
 
     def localized(code):
+        extra = {
+            "ocr_partial": ["Texto estimado por OCR", "Text estimated by OCR"],
+            "ocr_failed": [
+                "OCR no disponible o fuera de plazo",
+                "OCR unavailable or timed out",
+            ],
+            "ocr_empty": ["OCR sin texto legible", "No readable text from OCR"],
+            "image_partial": ["Solo texto y QR de la imagen", "Image text and QR only"],
+            "unreadable_image": ["Sin contenido interpretable", "No readable content"],
+            "beneficiary": ["Cambio de beneficiario", "Beneficiary change"],
+            "PDF OCR": ["OCR en PDF", "PDF OCR"],
+        }
+        if code in extra:
+            return extra[code][int(english)]
         if code in (
             "url_only",
             "pdf_limited",
@@ -156,8 +223,8 @@ def pdf(data, english):
             return {
                 "url_only": ("solo estructura de URL", "URL structure only"),
                 "pdf_limited": (
-                    "PDF sin renderizar ni OCR",
-                    "PDF without rendering or OCR",
+                    "PDF sin renderizar",
+                    "PDF not rendered",
                 ),
                 "pdf_error": ("PDF incompleto", "incomplete PDF"),
                 "pdf_encrypted": ("PDF cifrado", "encrypted PDF"),
@@ -175,6 +242,13 @@ def pdf(data, english):
             return code
         return {
             "low": "bajo",
+            "HTML attachment": "Adjunto HTML",
+            "Attached email": "Correo adjunto",
+            "Subject": "Asunto",
+            "display-name": "Nombre visible",
+            "label": "Etiqueta",
+            "text": "Texto",
+            "PDF QR": "QR en PDF",
             "bank details": "Datos bancarios",
             "card details": "Datos de tarjeta",
             "transfer + urgency + secrecy": "Transferencia urgente y confidencial",
@@ -200,7 +274,11 @@ def pdf(data, english):
             "opaque": "contenido omitido",
         }.get(code, code)
 
-    line(data["subject"], True, keep=54)
+    def caption(es, en):
+        line(en if english else es, True, keep=40)
+
+    caption("Resumen ejecutivo", "Executive summary")
+    line(data["subject"], prose=True, keep=54)
     line(
         labels["risk"]
         + "   "
@@ -216,6 +294,16 @@ def pdf(data, english):
         + ", ".join(map(localized, data["coverage"]))
     )
     line(labels["recommendation"], prose=True)
+    line(
+        ("Findings" if english else "Señales")
+        + "   "
+        + str(len(data["findings"]))
+        + "     /     "
+        + ("Indicators" if english else "Indicadores")
+        + "   "
+        + str(len({i["value"] for i in data["indicators"]}))
+    )
+    caption("Identificación", "Identification")
     line("ID   " + data.get("id", ""))
     if "created" in data:
         line(datetime.fromtimestamp(data["created"], UTC).isoformat())
@@ -234,7 +322,12 @@ def pdf(data, english):
         )
     for f in sorted(data["findings"], key=lambda item: -item["points"]):
         line(
-            "+" + str(f["points"]) + "   " + f["rule_id"] + "   /   " + f["source"],
+            "+"
+            + str(f["points"])
+            + "   "
+            + f["rule_id"]
+            + "   /   "
+            + localized(f["source"]),
             keep=44,
         )
         reason = labels["rules"].get(f["rule_id"])
@@ -243,7 +336,7 @@ def pdf(data, english):
         for value in f["evidence"]:
             line(localized(value))
         y -= 5
-    if data.get("format") not in ("pdf", "url"):
+    if data.get("format") not in ("pdf", "url", "image"):
         line(labels["auth"], True, keep=16)
         line(", ".join(data["authentication"]) or "-")
     line(labels["indicators"], True, keep=16)
@@ -257,6 +350,13 @@ def pdf(data, english):
         line(a["sha256"])
     for code in data["qr"]:
         line(localized(code))
-    line(labels["optional"], True)
+    caption("Alcance del análisis", "Scope of analysis")
+    line(
+        "A score is not a probability. The offline scan cannot confirm sender identity or page content."
+        if english
+        else "La puntuación no es una probabilidad. El análisis local no confirma la identidad del remitente ni el contenido de las páginas.",
+        prose=True,
+    )
+    line(labels["optional"], prose=True)
     doc.save()
     return out.getvalue()

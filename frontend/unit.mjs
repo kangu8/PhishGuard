@@ -15,3 +15,21 @@ test("polling backs off and stops", () => {
   for (const state of ["partial", "failed", "cancelled", "completed"])
     assert.equal(delayFor(state, 350), null);
 });
+
+import { compareDomains } from "./src/domains.ts";
+test("separate edits preserve neutralized domain labels", () => {
+  const a = "portal[.]example",
+    b = "p0rta1[.]example";
+  const [left, right] = compareDomains(a, b);
+  assert.equal(left.map((p) => p.text).join(""), a);
+  assert.deepEqual(
+    right.filter((p) => p.changed).map((p) => p.text),
+    ["0", "1"],
+  );
+  assert.deepEqual(
+    compareDomains("abc[.]example", "ab[.]example")[0]
+      .filter((p) => p.changed)
+      .map((p) => p.text),
+    ["c"],
+  );
+});

@@ -10,8 +10,8 @@ WARNING = re.compile(
 )
 SECRET = re.compile(
     r"\b(?:reply (?:to this (?:email|message) )?with|send(?: us| me)?|share|forward|respond[ae] (?:a este (?:correo|mensaje) )?con|"
-    r"contesta con|envia(?:nos|me)?|envie(?:nos|me)?|comparte|comparta|facilita|remite)"
-    r"\s+(?:(?:your|tu|su|the|el|la|us|me|nos)\s+){0,3}"
+    r"contesta con|envia(?:nos|me)?|envie(?:nos|me)?|comparte|comparta|facilita(?:nos|me)?|facilite(?:nos|me)?|remite|proporciona|manda(?:me|nos)?|reenvia(?:me|nos)?|provide|disclose|confirma por respuesta)"
+    r"\s+(?:(?:your|tu|su|the|el|la|las|los|sus|tus|us|me|nos)\s+){0,3}"
     r"(?P<secret>password|credentials|pin|otp|passcode|(?:one[- ]time|verification|security|2fa|mfa|access) code|"
     r"contrasena|credenciales|clave de acceso|codigo (?:de (?:acceso|seguridad|verificacion|un solo uso)|sms|otp))\b"
 )
@@ -25,7 +25,7 @@ CHANGE = re.compile(
     r"\b(?:nuev[oa]s?|cambi(?:a|e|o|ado)|actualiz(?:a|e|ados?)|new|updat(?:e|ed)|chang(?:e|ed)|replac(?:e|ed))\b"
 )
 INSTRUCTION = re.compile(
-    r"\b(?:cambia|cambie|actualiza|actualice|utiliza|utilice|usa|use|realiza|realice|abona|paga|transfiere|change|update|pay|send|transfer|replace|wire)\b"
+    r"\b(?:cambia|cambie|actualiza|actualice|utiliza|utilice|usa|use|realiza|realice|abona|paga|ingresa|transfiere|change|update|pay|send|transfer|replace|wire)\b"
 )
 ACCESS = re.compile(
     r"\b(?:sign[ -]?in|log[ -]?in|inic(?:ia|ie|iar) sesion|"
@@ -72,6 +72,20 @@ def normalized(text):
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
 
 
+BENEFICIARY = re.compile(
+    r"\b(?:beneficiario|destinatario del (?:pago|ingreso)|beneficiary|payee)\b"
+)
+REDIRECT = re.compile(
+    r"\b(?:(?:usa|use|utiliza|paga|ingresa|transfiere)(?: en| a)? (?:la )?(?:nueva|otra) cuenta|(?:use|pay|send|wire)(?: to)? (?:a |the )?(?:different|new|another) (?:bank )?account)\b"
+)
+MODIFIED = re.compile(
+    r"\b(?:cambi(?:amos|ado|a|o)|distinto|modificado|changed|different|new)\b"
+)
+ADVICE = re.compile(
+    r"\b(?:not|sin cambios|formacion|simulacion|ejemplo de|training|example of|beware|avoid|do not)\b"
+)
+
+
 def inspect_requests(text, source, hit):
     # Split the text before matching. Never include a matched phrase or a value in evidence.
     text = WEB_TEXT.sub(" ", text)
@@ -92,6 +106,13 @@ def inspect_requests(text, source, hit):
                 and SEND_CODE.search(nearby)
             ):
                 hit("GIFT_CODE", source, "gift cards + codes")
+            if (
+                BENEFICIARY.search(sentence)
+                and MODIFIED.search(sentence)
+                and not ADVICE.search(nearby)
+                and REDIRECT.search(nearby)
+            ):
+                hit("PAYMENT_CHANGE", source, "beneficiary")
             for match in WIRE.finditer(sentence):
                 window = nearby[max(0, match.start() - 80) : match.end() + 150]
                 if RUSH.search(window) and SECRECY.search(window):
@@ -102,7 +123,7 @@ def inspect_requests(text, source, hit):
         if len(phrase) < 8:
             continue
         value = normalized(phrase)
-        if WARNING.search(value):
+        if WARNING.search(value) or ADVICE.search(value):
             continue
         if match := SECRET.search(value):
             secret = match["secret"]
@@ -189,6 +210,16 @@ def account_link(label, nearby, subject, destination, senders, source, hit):
     ):
         match = THREAT.search(clause)
         if match and not WARNING.search(clause):
+            # A routine expiry notice plus generic SSO alone is weak evidence.
+            if (
+                match[1] in ("password", "contrasena")
+                and re.fullmatch(r"(?:sign[ -]?in|log[ -]?in|iniciar sesion)", action)
+                and not re.search(
+                    r"\b(today|hoy|ahora|ahora mismo|urgente|immediately|now|within|hours?|horas?)\b",
+                    clause,
+                )
+            ):
+                continue
             # Only emit controlled vocabulary, never the intervening private text.
             hit(
                 "ACCOUNT_THREAT",

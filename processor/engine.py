@@ -20,6 +20,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 from PIL import Image
 
 from processor.context import (
+    ACCESS,
     INVISIBLE,
     WEB_TEXT,
     account_link,
@@ -29,6 +30,7 @@ from processor.context import (
     plain_link_context,
 )
 from processor.identity import claimed_brand, inspect_brand
+from processor.ocr import Reader
 from processor.preview import (
     has_visible_text,
     hidden,
@@ -158,9 +160,24 @@ def before_link(link):
 def analyze(raw, fmt, *, include_preview=False):
     if not raw or len(raw) > 10485760:
         raise ValueError
-    if fmt in ("pdf", "url"):
+    if fmt in ("pdf", "url", "image"):
         m = EmailMessage()
         m["Subject"] = fmt.upper()
+        if fmt == "image":
+            if len(raw) > 5242880:
+                raise ValueError
+            kind = (
+                "png"
+                if raw.startswith(b"\x89PNG\r\n\x1a\n")
+                else "jpeg"
+                if raw.startswith(b"\xff\xd8\xff")
+                else "webp"
+                if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+                else ""
+            )
+            if not kind:
+                raise ValueError
+            m.set_content(raw, maintype="image", subtype=kind)
         if fmt == "pdf":
             if not raw.startswith(b"%PDF-"):
                 raise ValueError
@@ -337,6 +354,21 @@ def analyze(raw, fmt, *, include_preview=False):
             gaps.add("limit")
             return ""
         link_count += 1
+        netloc = (
+            value.split("://", 1)[-1]
+            .split("/", 1)[0]
+            .split("?", 1)[0]
+            .split("#", 1)[0]
+            .rsplit("@", 1)[-1]
+        )
+        if INVISIBLE.search(netloc):
+            value = INVISIBLE.sub("", value)
+            if name := web(value):
+                hit(
+                    "INVISIBLE_HOST",
+                    source,
+                    name.replace(".", "[.]").replace(":", "[:]"),
+                )
         dest = inspect_target(value, source, domains[context], domain, observe, hit)
         for embedded in wrapped_links(value):
             dest = inspect_target(
@@ -349,7 +381,6 @@ def analyze(raw, fmt, *, include_preview=False):
         if len(t) > 300000:
             gaps.add("limit")
             t = t[:300000]
-        t = INVISIBLE.sub("", t)
 
         def action(label, nearby, dest):
             account_link(
@@ -433,6 +464,17 @@ def analyze(raw, fmt, *, include_preview=False):
                     or label
                     or link.get("aria-label", "")
                 )
+                if (
+                    dest
+                    and domains[context]
+                    and dest.replace("[.]", ".") not in domains[context]
+                    and ACCESS.search(normalized(visible[:360]))
+                    and (
+                        hidden(link)
+                        or any(hidden(node) for node in islice(link.parents, 16))
+                    )
+                ):
+                    hit("HIDDEN_LOGIN", source, dest)
                 action(visible, before_link(link) if dest else "", dest)
                 if re.fullmatch(
                     r"(?:https?://)?[\w.-]+\.[\w-]+(?::\d+)?(?:[/?#]\S*)?",
@@ -442,6 +484,23 @@ def analyze(raw, fmt, *, include_preview=False):
                     shown = observe(web(label), "label")
                     if shown and dest and shown != dest:
                         hit("LABEL_TARGET", source, shown + " → " + dest)
+                        if (
+                            re.match("https?://", label, re.IGNORECASE)
+                            and len(domains[context]) == 1
+                            and not (
+                                {shown.replace("[.]", "."), dest.replace("[.]", ".")}
+                                & domains[context]
+                            )
+                        ):
+                            hit(
+                                "THIRD_DOMAIN",
+                                source,
+                                min(domains[context]).replace(".", "[.]")
+                                + " → "
+                                + shown
+                                + " → "
+                                + dest,
+                            )
             t = soup.get_text(" ", strip=True)
         previous_end = 0
         for match in WEB_TEXT.finditer(t):
@@ -457,11 +516,21 @@ def analyze(raw, fmt, *, include_preview=False):
         inspect_requests(t, source, hit)
         return markup, has_visible_text(soup) if html else readable(t)
 
+    def scan_ocr(value, source):
+        inspect_requests(value, source, hit)
+        pressure(value, source, hit)
+        for link in islice(WEB_TEXT.finditer(value), 100):
+            scan_url(link[0].rstrip(".,;:!?)"), source, m)
+
+    ocr = Reader(gaps, scan_ocr)
     title = (
         "PDF · " + hashlib.sha256(raw).hexdigest()[:12]
         if fmt == "pdf"
         else safe(m["Subject"] or "")
     )
+    if fmt == "image":
+        title = "IMG · " + hashlib.sha256(raw).hexdigest()[:12]
+        gaps.add("image_partial")
     if fmt == "url":
         value = raw.decode().strip()
         if not re.fullmatch(r"https?://[^\s<>]+", value, re.IGNORECASE):
@@ -474,7 +543,7 @@ def analyze(raw, fmt, *, include_preview=False):
         parts.clear()
     images = []
     documents = 0
-    has_body = fmt in ("pdf", "url")
+    has_body = fmt in ("pdf", "url", "image")
     for p, context in parts:
         if context not in domains:
             domains[context] = inspect_headers(context, "Attached email")
@@ -532,6 +601,8 @@ def analyze(raw, fmt, *, include_preview=False):
                 ),
                 "unknown",
             )
+            if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+                kind = "webp"
             if kind == "unknown" and markup:
                 kind = "html"
             if kind == "pdf":
@@ -549,6 +620,7 @@ def analyze(raw, fmt, *, include_preview=False):
                             lambda value, src, ctx=context: scan_url(value, src, ctx),
                             qr,
                             lambda content: inspect_requests(content, "PDF text", hit),
+                            ocr,
                         )
                     except PDF_ERRORS:
                         # A damaged attachment must not discard evidence in the outer email.
@@ -566,7 +638,7 @@ def analyze(raw, fmt, *, include_preview=False):
             attachments.append(item)
             if mime == "image/png" and kind not in ("unknown", "png", "html"):
                 hit("TYPE_CONFLICT", "MIME", "PNG → " + kind)
-            if kind in ("png", "jpeg", "gif"):
+            if kind in ("png", "jpeg", "gif", "webp"):
                 images.append(
                     (data, item, context, str(p.get("Content-ID", "")).strip("<>"))
                 )
@@ -574,14 +646,22 @@ def analyze(raw, fmt, *, include_preview=False):
                 gaps.add("image")
         if p.defects:
             gaps.add("mime")
+    image_read = False
     for data, item, context, cid in images:
         try:
-            with Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "GIF"]) as im:
+            with Image.open(
+                io.BytesIO(data), formats=["PNG", "JPEG", "GIF", "WEBP"]
+            ) as im:
                 if im.width * im.height > 12000000:
                     raise ValueError
                 item["pixels"] = list(im.size)
-                for code in zxingcpp.read_barcodes(
-                    im.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode
+                if fmt == "image":
+                    image_read = ocr(im, "OCR")
+                for code in islice(
+                    zxingcpp.read_barcodes(
+                        im.convert("RGB"), formats=zxingcpp.BarcodeFormat.QRCode
+                    ),
+                    10,
                 ):
                     target = (
                         scan_url(code.text, "QR", context)
@@ -589,6 +669,8 @@ def analyze(raw, fmt, *, include_preview=False):
                         else ""
                     )
                     qr.append(target or "opaque")
+                    if target:
+                        image_read = True
                     label = labels.get((context, cid), "") if cid else ""
                     shown = (
                         web(label).replace(".", "[.]")
@@ -599,6 +681,8 @@ def analyze(raw, fmt, *, include_preview=False):
                         hit("QR_DOMAIN", "QR", shown + " → " + target)
         except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
             gaps.add("image")
+    if fmt == "image" and not image_read:
+        gaps.add("unreadable_image")
     if not has_body:
         gaps.add("no_body")
     score, risk = verdict(hits, gaps)

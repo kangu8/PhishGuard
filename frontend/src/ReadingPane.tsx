@@ -74,6 +74,7 @@ function InspectTarget({
         type="button"
         className={"mail-link" + (warning ? " flagged" : "")}
         aria-expanded={shown}
+        data-rules={matching.map((f) => f.rule_id).join(" ")}
         aria-controls={id}
         title={t(
           "Ver destino sin abrir el enlace",
@@ -143,11 +144,28 @@ function MessageBody({
     if (!contextual) return text;
     return text
       .split(
-        /\b(contraseñas?|passwords?|pin|cvv|otp|c[oó]digos?|codes?|datos de tarjeta|card details|iban|bank details|cuenta bancaria|transferencia|wire funds|gift cards?|tarjetas? (?:de )?regalo|confidencial|confidential)\b/iu,
+        /\b(contraseñas?|passwords?|credenciales|credentials|beneficiario|beneficiary|payee|destinatario|passcode|iban|bank account|pin|cvv|otp|c[oó]digos?|codes?|datos de tarjeta|card details|iban|bank details|cuenta bancaria|transferencia|wire funds|gift cards?|tarjetas? (?:de )?regalo|confidencial|confidential)\b/iu,
       )
       .map((part, i) =>
         i % 2 ? (
-          <mark className="flagged" key={i}>
+          <mark
+            className="flagged"
+            tabIndex={-1}
+            data-rules={
+              /tarjetas? (?:de )?regalo|gift cards?/iu.test(part)
+                ? "GIFT_CODE"
+                : /iban|cuenta bancaria|bank|beneficiario|beneficiary|payee|destinatario/iu.test(
+                      part,
+                    )
+                  ? "PAYMENT_CHANGE"
+                  : /cvv|tarjeta|card/iu.test(part)
+                    ? "CARD_REPLY"
+                    : /transfer|wire|confiden/iu.test(part)
+                      ? "PRIVATE_TRANSFER"
+                      : "SECRET_REPLY PRESSURE"
+            }
+            key={i}
+          >
             {part}
           </mark>
         ) : (
@@ -304,7 +322,11 @@ export function ReadingPane({
   message,
   format,
   findings,
+  jump,
+  onMissing,
 }: {
+  jump?: Job["findings"][number];
+  onMissing: (key: string) => void;
   message: MailPreview;
   format: string;
   findings: Job["findings"];
@@ -316,6 +338,36 @@ export function ReadingPane({
   const [open, toggle] = useState(true);
   const [plain, showPlain] = useState(false);
   const [expanded, expand] = useState(false);
+  useLayoutEffect(() => {
+    if (!jump) return;
+    toggle(true);
+    expand(jump.source === "Reply-To" || jump.source === "From");
+    showPlain(jump.source === "text/plain" && !!message.plain);
+    const frame = requestAnimationFrame(() => {
+      const selector =
+        jump.source === "Subject"
+          ? ".mail-subject h1"
+          : jump.source === "Reply-To"
+            ? "#mail-fields"
+            : jump.source === "From"
+              ? ".mail-from"
+              : '[data-rules~="' + CSS.escape(jump.rule_id) + '"]';
+      const el = document.querySelector<HTMLElement>("#reading " + selector);
+      if (!el) {
+        onMissing(jump.rule_id);
+        return;
+      }
+      if (
+        el.classList.contains("mail-link") &&
+        el.getAttribute("aria-expanded") === "false"
+      )
+        el.click();
+      if (el.tabIndex < 0) el.tabIndex = -1;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jump, onMissing, message.plain]);
   const name =
     message.sender ||
     message.address ||

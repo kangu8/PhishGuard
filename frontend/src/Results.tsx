@@ -10,12 +10,12 @@ import {
   Download,
   FileText,
   Mail,
-  Link2,
   Plus,
   Search,
   AlertTriangle,
   FilterX,
 } from "lucide-react";
+import { HistoryRows, Review, reviewLabels } from "./Review";
 import { api, problem } from "./client";
 import { type Job, labels, base, t } from "./mail";
 import { DeleteAnalysis } from "./DeleteAnalysis";
@@ -130,8 +130,14 @@ export function HistoryList({
         <label className="search">
           <Search />
           <input
-            aria-label={t("Asunto", "Subject")}
-            placeholder={t("Buscar asunto…", "Search subject…")}
+            aria-label={t(
+              "Asunto, dominio, IP o hash",
+              "Subject, domain, IP or hash",
+            )}
+            placeholder={t(
+              "Asunto, dominio, IP o hash…",
+              "Subject, domain, IP or hash…",
+            )}
             value={filters.q || ""}
             type="search"
             onChange={(e) => update("q", e.target.value)}
@@ -141,7 +147,12 @@ export function HistoryList({
           [
             ["level", t("Riesgo", "Risk"), levelNames],
             ["status", t("Estado", "Status"), states],
-            ["format", t("Formato", "Format"), ["eml", "msg", "pdf", "url"]],
+            [
+              "format",
+              t("Formato", "Format"),
+              ["eml", "msg", "pdf", "image", "url"],
+            ],
+            ["review", t("Mi valoración", "My assessment"), reviewLabels],
           ] as const
         ).map(([key, title, values]) => (
           <select
@@ -153,7 +164,9 @@ export function HistoryList({
             <option value="">{title}</option>
             {values.map((v) => (
               <option key={v} value={v}>
-                {labels[v] || v.toUpperCase()}
+                {v === "image"
+                  ? t("Imagen", "Image")
+                  : labels[v] || v.toUpperCase()}
               </option>
             ))}
           </select>
@@ -190,6 +203,9 @@ export function HistoryList({
         <div className="filter-status">
           <span>
             {[
+              filters.campaign &&
+                t("Posible campaña · ", "Possible campaign · ") +
+                  filters.campaign,
               filters.start && t("Desde ", "From ") + filters.start,
               filters.end && t("Hasta ", "Until ") + filters.end,
             ]
@@ -238,35 +254,12 @@ export function HistoryList({
           )}
         </div>
       ) : (
-        rows.map((r) => (
-          <a key={r.id} href={"#" + r.id} className="row">
-            {r.format === "url" ? (
-              <Link2 />
-            ) : r.format === "pdf" ? (
-              <FileText />
-            ) : (
-              <Mail />
-            )}
-            <span>
-              <b>
-                {r.subject ||
-                  (r.status === "failed"
-                    ? t("Análisis fallido", "Failed scan")
-                    : !r.level
-                      ? labels[r.status]
-                      : t("Sin asunto", "No subject"))}
-              </b>
-              <small>
-                {date(r.created)} · {r.format.toUpperCase()} ·{" "}
-                {labels[r.status]}
-              </small>
-            </span>
-            <strong className={r.level || ""}>
-              {r.level && labels[r.level]} {r.score}
-            </strong>
-            <ChevronRight />
-          </a>
-        ))
+        <HistoryRows
+          key={JSON.stringify([filters, page])}
+          rows={rows}
+          update={update}
+          refresh={() => retry((n) => n + 1)}
+        />
       )}
       {!invalidRange && !error && (more || page > 1) && (
         <div className="pager">
@@ -388,6 +381,8 @@ function Optional({ job }: { job: Job }) {
 }
 export function Details({ job }: { job: Job }) {
   const [tab, pick] = useState(0);
+  const [jump, setJump] = useState<Job["findings"][number]>();
+  const [missing, setMissing] = useState("");
   const domains = Array.from(
     new Map(job.indicators.map((i) => [i.source + "-" + i.value, i])).values(),
   );
@@ -399,7 +394,7 @@ export function Details({ job }: { job: Job }) {
     t("Dominios e IP", "Domains & IPs"),
     t("Adjuntos y QR", "Files & QR"),
     t("Autenticación", "Authentication"),
-  ].slice(0, mail ? 4 : job.format === "pdf" ? 3 : 2);
+  ].slice(0, mail ? 4 : ["image", "pdf"].includes(job.format) ? 3 : 2);
   const instructions =
     riskNote(job) ||
     (job.score == null
@@ -479,12 +474,22 @@ export function Details({ job }: { job: Job }) {
           {!job.preview && (
             <>
               <small>
-                {job.format.toUpperCase()} &nbsp; / &nbsp; {date(job.created)}
+                {job.format === "image"
+                  ? t("Imagen", "Image")
+                  : job.format.toUpperCase()}{" "}
+                &nbsp; / &nbsp; {date(job.created)}
               </small>
               <h1>{job.subject || t("Sin asunto", "No subject")}</h1>
             </>
           )}
           <p>{instructions}</p>
+          {Number(job.copies) > 1 && (
+            <small className="copies">
+              {t("Ya figura en tu historial", "Already in your history")} ·{" "}
+              {job.copies}{" "}
+              {t("análisis idénticos por SHA-256", "matching scans by SHA-256")}
+            </small>
+          )}
           {job.status === "partial" && (
             <div className="partial-note">
               <AlertTriangle aria-hidden="true" />
@@ -505,6 +510,8 @@ export function Details({ job }: { job: Job }) {
         </div>
         {job.preview && (
           <ReadingPane
+            jump={jump}
+            onMissing={setMissing}
             message={job.preview}
             format={job.format}
             findings={job.findings}
@@ -553,6 +560,35 @@ export function Details({ job }: { job: Job }) {
                     </small>
                     {job.explanations?.[f.rule_id] && (
                       <p className="reason">{job.explanations[f.rule_id]}</p>
+                    )}
+                    {job.preview &&
+                      [
+                        "HTML",
+                        "text/plain",
+                        "Subject",
+                        "Reply-To",
+                        "From",
+                        "Embedded URL",
+                      ].includes(f.source) &&
+                      f.rule_id !== "HIDDEN_LOGIN" && (
+                        <button
+                          className="jump"
+                          onClick={() => {
+                            setMissing("");
+                            setJump({ ...f });
+                          }}
+                        >
+                          {t("Ver en el correo", "Show in email")}{" "}
+                          <ArrowUpRight />
+                        </button>
+                      )}
+                    {missing === f.rule_id && (
+                      <p role="status">
+                        {t(
+                          "El fragmento no está en la vista protegida.",
+                          "This fragment is unavailable in the protected view.",
+                        )}
+                      </p>
                     )}
                     {Array.from(new Set(f.evidence)).map((e) => (
                       <Comparison key={e} value={e} />
@@ -630,9 +666,24 @@ export function Details({ job }: { job: Job }) {
                   "These results come from the email headers. A recorded pass does not prove who sent it.",
                 )}
               </p>
+              <p className="fine">
+                {t(
+                  "SPF compara el servidor de envío con el dominio del sobre. DKIM comprueba la firma. DMARC exige que SPF o DKIM estén alineados con el remitente visible. Aquí solo se leen los resultados declarados.",
+                  "SPF checks the sending server against the envelope domain. DKIM checks a signature. DMARC requires SPF or DKIM alignment with the visible sender. Only reported results are shown here.",
+                )}
+              </p>
               {["spf", "dkim", "dmarc"].map((k) => (
                 <div className="indicator" key={k}>
-                  <b>{k.toUpperCase()}</b>
+                  <b>
+                    {k.toUpperCase()}
+                    {new Set(
+                      job.authentication.filter((a) => a.startsWith(k + "=")),
+                    ).size > 1 && (
+                      <small className="danger-text">
+                        {t("Resultados contradictorios", "Conflicting claims")}
+                      </small>
+                    )}
+                  </b>
                   <code>
                     {job.authentication
                       .filter((a) => a.startsWith(k + "="))
@@ -654,7 +705,12 @@ export function Details({ job }: { job: Job }) {
             {[
               mail
                 ? [t("Dominio del remitente", "Sender domain"), sender || empty]
-                : [t("Formato", "Format"), job.format.toUpperCase()],
+                : [
+                    t("Formato", "Format"),
+                    job.format === "image"
+                      ? t("Imagen", "Image")
+                      : job.format.toUpperCase(),
+                  ],
               [
                 t("Cobertura local", "Local coverage"),
                 job.status === "partial"
@@ -683,6 +739,7 @@ export function Details({ job }: { job: Job }) {
             </small>
             <code>{job.sha256}</code>
           </details>
+          <Review key={job.id} job={job} />
           <Optional job={job} />
           <DeleteAnalysis id={job.id} />
         </aside>

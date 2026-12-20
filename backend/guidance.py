@@ -1,6 +1,18 @@
 """Explanations shared by the detail view and the local reports."""
 
 REASONS = {
+    "INVISIBLE_HOST": (
+        "La dirección contiene marcas invisibles en el nombre del servidor. Comprueba el dominio fuera del mensaje.",
+        "The host name contains invisible formatting marks. Verify the domain separately.",
+    ),
+    "HIDDEN_LOGIN": (
+        "Hay un enlace de acceso externo oculto en el HTML. El lector omite ese contenido.",
+        "HTML hides an external sign-in link. The reader omits this content.",
+    ),
+    "THIRD_DOMAIN": (
+        "El remitente, la URL completa que se muestra y el destino pertenecen a dominios diferentes. Comprueba el destino por separado.",
+        "The sender, displayed URL and destination use three different domains. Check the destination independently.",
+    ),
     "CARD_REPLY": (
         "Se solicitan datos de tarjeta por correo. Comprueba la petición desde el servicio de pago habitual.",
         "The message asks for card details by email. Check the request through your usual payment service.",

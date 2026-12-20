@@ -224,3 +224,61 @@ def test_history_matches_accents_and_case(local):
         url = "analyses?q=" + query
         assert c.get(url).json()["items"][0]["id"] == key
         assert not other.get(url).json()["items"]
+
+
+def test_selection_and_reviews(local):
+    c, other = local
+    sample = Path("tests/fixtures/synthetic/08-account.eml").read_bytes()
+    ids = []
+    for raw in (sample, sample, sample + b" "):
+        key = c.post("analyses", files={"file": ("a.eml", raw)}).json()["id"]
+        assert jobs.finish({"id": key}, analyze(raw, "eml"))
+        ids.append(key)
+    path = "analyses/" + ids[0]
+    entry = c.get(path).json()
+    assert entry["copies"] == 2
+    assert (
+        c.get("analyses", params={"q": entry["sha256"]}).json()["items"][0]["copies"]
+        == 2
+    )
+    rows = c.get("analyses", params={"q": "otro.example"}).json()["items"]
+    assert (
+        len(rows) == 3
+        and rows[0]["related"] == 2
+        and rows[0]["campaign"] == "otro[.]example"
+    )
+    assert not other.get("analyses", params={"q": "otro.example"}).json()["items"]
+    for client, status in [(other, 404), (c, 200)]:
+        assert (
+            client.put(path + "/review", json={"label": "fraud"}).status_code == status
+        )
+    assert c.get(path).json()["score"] == 55
+    assert len(c.get("analyses?review=fraud").json()["items"]) == 1
+    assert other.post("selection/export", json={"ids": ids}).status_code == 404
+    assert other.post("selection/delete", json={"ids": ids}).status_code == 404
+    assert (
+        c.post("selection/delete", json={"ids": ids + ["missing"]}).status_code == 404
+    )
+    data = c.post("selection/export", json={"ids": ids}).json()
+    assert len(data) == 3 and all(
+        "owner" not in item and "preview" not in item for item in data
+    )
+    assert c.post("selection/delete", json={"ids": ids}).json()["deleted"] == 3
+    assert not db.execute("select * from reviews")
+    assert not c.get("analyses").json()["items"]
+
+
+def test_image_input(local):
+    from test_analysis_v5 import image_bytes
+
+    c, _ = local
+    for ext in ("jpg", "png", "webp"):
+        assert (
+            c.post("analyses", files={"file": ("test." + ext, b"invalid")}).status_code
+            == 422
+        )
+    r = c.post("analyses", files={"file": ("test.png", image_bytes())})
+    assert r.status_code == 202
+    path = "analyses/" + r.json()["id"]
+    assert c.get(path).json()["format"] == "image"
+    assert c.delete(path).status_code == 200

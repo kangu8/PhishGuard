@@ -1,5 +1,5 @@
 {
-  "ruleset": "v4",
+  "ruleset": "v5",
   "cases": [
     {
       "file": "08-account.eml",

@@ -9,9 +9,13 @@ export type BatchEntry = { name: string; id?: string; error?: string };
 export async function sendFile(file: File) {
   if (!navigator.cookieEnabled)
     throw Error(t("Activa las cookies locales.", "Enable local cookies."));
-  if (!/\.(eml|msg|pdf)$/i.test(file.name)) throw Error(messages[415]);
+  if (!/\.(eml|msg|pdf|png|jpe?g|webp)$/i.test(file.name))
+    throw Error(messages[415]);
   if (!file.size) throw Error(messages[422]);
-  if (file.size > (/\.pdf$/i.test(file.name) ? 5242880 : 10485760))
+  if (
+    file.size >
+    (/\.(pdf|png|jpe?g|webp)$/i.test(file.name) ? 5242880 : 10485760)
+  )
     throw Error(messages[413]);
   const body = new FormData();
   body.append("file", file);

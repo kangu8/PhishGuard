@@ -299,7 +299,9 @@ def example_analysis(example: str, response: Response, u=current_user):
 def upload(file: UploadFile, response: Response, u=current_user):
     writer(u)
     fmt = (file.filename or "").lower().rpartition(".")[2]
-    if fmt not in ("eml", "msg", "pdf"):
+    if fmt in ("png", "jpg", "jpeg", "webp"):
+        fmt = "image"
+    if fmt not in ("eml", "msg", "pdf", "image"):
         raise HTTPException(415)
     raw = file.file.read(10485761)
     if not raw:
@@ -308,7 +310,12 @@ def upload(file: UploadFile, response: Response, u=current_user):
         raise HTTPException(413)
     if fmt == "pdf" and not raw.startswith(b"%PDF-"):
         raise HTTPException(422)
-    if fmt == "pdf" and len(raw) > 5242880:
+    if fmt == "image" and not (
+        raw.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"))
+        or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+    ):
+        raise HTTPException(422)
+    if fmt in ("pdf", "image") and len(raw) > 5242880:
         raise HTTPException(413)
     return enqueue(raw, fmt, response, u)
 
@@ -371,6 +378,8 @@ def enqueue(raw, fmt, response, u):
 @api.get("/analyses")
 def history(
     q: str = "",
+    review: str = "",
+    campaign: str = "",
     status: str = "",
     level: str = "",
     format: str = "",
@@ -380,11 +389,28 @@ def history(
     u=current_user,
 ):
     rows = scoped(
-        """select * from jobs where {access} and created between :start and :end
+        """WITH visible AS (
+    SELECT jobs.*, jobs.rowid as seq, (select label from reviews where job=jobs.id and jobs.owner=:name) as review,
+    case when format in ('eml','msg') and json_extract(result,'$.score')>=50 then (
+       select json_extract(value,'$.value') from json_each(jobs.result,'$.indicators')
+       where json_extract(value,'$.source') in ('HTML','Embedded URL','text','QR','PDF link','PDF QR','PDF text')
+       order by case json_extract(value,'$.source') when 'Embedded URL' then 0 else 1 end, key limit 1
+    ) end as destination from jobs where {access}
+ ), groupset AS (
+    SELECT destination, count(distinct sha256) as related from visible where destination is not null group by destination having count(distinct sha256)>1
+ ), ranked AS (
+    SELECT *,count(*) over(partition by sha256) as copies from visible
+ )
+ select ranked.*,groupset.related,groupset.destination as campaign from ranked left join groupset using(destination)
+ where created between :start and :end
+ and (:review='' or review=:review)
+ and (:campaign='' or groupset.destination=:campaign)
  and (:status='' or status=:status) and (:fmt='' or format=:fmt)
  and (:level='' or json_extract(result,'$.level')=:level)
- and (:q='' or instr(search_text(json_extract(result,'$.subject')),search_text(:q)) or id=:q)
- order by created desc,rowid desc limit 21 offset :offset""",
+ and (:q='' or instr(search_text(json_extract(result,'$.subject')),search_text(:q)) or id=:q
+ or (length(:q)>=8 and (instr(sha256,lower(:q)) or exists(select 1 from json_each(result,'$.attachments') where instr(json_extract(value,'$.sha256'),lower(:q)))))
+ or exists(select 1 from json_each(result,'$.indicators') where instr(lower(json_extract(value,'$.value')),lower(:indicator))))
+ order by created desc,seq desc limit 21 offset :offset""",
         u,
         start=start,
         end=end,
@@ -392,6 +418,13 @@ def history(
         fmt=format,
         level=level,
         q=q,
+        review=review,
+        campaign=campaign,
+        indicator=q.lower()
+        .replace("[.]", ".")
+        .replace("[:]", ":")
+        .replace(".", "[.]")
+        .replace(":", "[:]"),
         offset=max(0, page - 1) * 20,
     )
     return {
@@ -400,12 +433,96 @@ def history(
                 k: v
                 for k, v in unpack(r).items()
                 if k
-                in ("id", "created", "format", "subject", "status", "level", "score")
+                in (
+                    "id",
+                    "created",
+                    "format",
+                    "subject",
+                    "status",
+                    "level",
+                    "score",
+                    "review",
+                    "copies",
+                    "related",
+                    "campaign",
+                )
             }
             for r in rows[:20]
         ],
         "more": len(rows) > 20,
     }
+
+
+class Selection(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=20)
+
+
+class Review(BaseModel):
+    label: Literal["legitimate", "suspicious", "fraud", ""]
+
+
+@api.put("/analyses/{id}/review")
+def review_job(id: str, review: Review, u=current_user):
+    writer(u)
+    job = get(id, u)
+    if job["owner"] != u["name"]:
+        raise HTTPException(404)
+    if job["status"] not in ("completed", "partial"):
+        raise HTTPException(409)
+    if review.label:
+        if not execute(
+            "insert or replace into reviews(job,label) select id,:label from jobs where owner=:owner and id=:id",
+            owner=u["name"],
+            id=id,
+            label=review.label,
+        ):
+            raise HTTPException(404)
+    else:
+        execute("delete from reviews where job=:id", id=id)
+    return review
+
+
+@api.post("/selection/{action}")
+def selection(action: Literal["export", "delete"], batch: Selection, u=current_user):
+    writer(u)
+    ids = set(batch.ids)
+    with engine.begin() as conn:
+        params = {"owner": u["name"], "ids": json.dumps(sorted(ids))}
+        rows = (
+            conn.execute(
+                text(
+                    """select * from jobs where owner=:owner and id in (select value from json_each(:ids)) order by created desc,id"""
+                ),
+                params,
+            )
+            .mappings()
+            .all()
+        )
+        if len(rows) != len(ids):
+            raise HTTPException(404)
+        if action == "export":
+            if any(r["status"] not in ("completed", "partial") for r in rows):
+                raise HTTPException(409)
+            return [
+                unpack(
+                    {
+                        k: v
+                        for k, v in row.items()
+                        if k not in ("owner", "attempt", "deadline")
+                    }
+                )
+                for row in rows
+            ]
+        conn.execute(
+            text(
+                "delete from jobs where owner=:owner and id in (select value from json_each(:ids))"
+            ),
+            params,
+        )
+    for key in ids:
+        clear(key)
+    audit(u, "delete")
+    return {"deleted": len(ids)}
 
 
 @api.get("/stats")
@@ -428,6 +545,15 @@ def stats(start: int = 0, u=current_user):
 def detail(id: str, lang: Literal["es", "en"] = "es", u=current_user):
     data = get(id, u)
     owner = data.pop("owner")
+    if owner == u["name"]:
+        data.update(
+            execute(
+                """select (select label from reviews where job=:id) as review,count(*) as copies from jobs where owner=:name and sha256=:sha""",
+                id=id,
+                name=owner,
+                sha=data["sha256"],
+            )[0]
+        )
     if owner == u["name"] and data["status"] in ("completed", "partial"):
         data["preview"], data["preview_ttl"] = reading.read_with_ttl(id)
     data["explanations"] = explanations(data, lang == "en")

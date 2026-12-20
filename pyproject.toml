@@ -1,6 +1,6 @@
 [project]
 name="phishguard"
-version="0.4.0"
+version="0.5.0"
 requires-python=">=3.12,<3.13"
 dependencies=["fastapi","uvicorn","sqlalchemy>=2","alembic","argon2-cffi","python-multipart","reportlab","tldextract","beautifulsoup4","olefile","pillow","zxing-cpp","pypdf>=7.4.1"]
 [dependency-groups]
