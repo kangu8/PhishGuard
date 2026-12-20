@@ -10,11 +10,12 @@ PhishGuard analiza **correos, capturas, PDF y enlaces** en tu equipo. Puedes lee
 
 ## Puesta en marcha
 
-En Windows, con Docker Desktop instalado, puedes extraer el ZIP y abrir **PhishGuard.cmd**. En Linux o macOS utiliza el comando de Compose de esta sección.
-
 [Guía paso a paso](docs/start.md) · [Demostración animada](docs/assets/demo.gif) · [Resultados de las pruebas](docs/validation.md)
 
-Necesitas Docker con Compose, contenedores Linux y el puerto 8080 libre. Extrae el [ZIP de la última versión](https://github.com/kangu8/PhishGuard/releases/latest) y abre una terminal en la carpeta que contiene `compose.yaml`.
+Descarga y extrae [PhishGuard-0.5.0.zip](https://github.com/kangu8/PhishGuard/releases/download/v0.5.0/PhishGuard-0.5.0.zip). Necesitas Docker con Compose, contenedores Linux y el puerto 8080 libre.
+
+- **Windows** · Con Docker Desktop instalado, abre `PhishGuard.cmd`. El navegador se abrirá cuando la aplicación esté lista.
+- **Linux, macOS o terminal de Windows** · Ejecuta el comando de abajo desde la carpeta que contiene `compose.yaml`.
 
 ```sh
 docker compose up -d --build --wait
@@ -34,7 +35,7 @@ Si recibiste una captura de SMS, carga la imagen con **Elegir archivos**. El pro
 
 En un correo selecciona **Ver en el correo** para localizar la evidencia en la vista protegida. En el historial puedes buscar dominios, IP y huellas SHA-256, agrupar mensajes que comparten destino, revisar duplicados y exportar o eliminar una selección. Tu valoración privada no cambia la puntuación.
 
-Este correo de prueba anuncia una suspensión y pide verificar la cuenta. Al pulsar la lupa junto a «Verificar cuenta» se ven dos dominios. El primero corresponde al servicio que reescribió el enlace. El segundo se ha extraído de la propia dirección, sin visitar la página.
+El ejemplo **Cuenta suspendida** anuncia una suspensión y pide verificar la cuenta. Al pulsar la lupa junto a «Verificar cuenta» se ven dos dominios. El primero corresponde al servicio que reescribió el enlace. El segundo se ha extraído de la propia dirección, sin visitar la página.
 
 ![El enlace de verificación lleva a otro dominio y el asunto anuncia una suspensión](docs/assets/wrapped-1440.png)
 

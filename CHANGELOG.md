@@ -1,6 +1,6 @@
 # Cambios / Changes
 
-## 0.5.0 · En desarrollo / Unreleased
+## v0.5.0 · 2026-12-20
 
 ### Castellano
 
@@ -13,7 +13,7 @@
 ### English
 
 - The offline worker reads screenshots and QR codes in PNG, JPG and WebP files. Spanish and English OCR also runs on supported scanned PDF pages.
-- The v5 engine has 30 rules. Improved credential and payment requests detection includes changes of beneficiary. New signals cover hidden sign-ins, invisible characters and discrepancies across three domains.
+- The v5 engine has 30 rules. It recognizes more requests for credentials and changes to payment recipients. New signals cover hidden sign-ins, invisible characters and discrepancies across three domains.
 - The reader locates evidence and marks differing characters. PDF reports summarize risks, recommended action and limitations.
 - History supports private reviews, duplicates, shared destinations and bulk export or deletion. Migration 002 preserves previous scores.
 - Windows gets a launcher. CI builds a ZIP from the checked commit and verifies its SHA-256 digest.

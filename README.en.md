@@ -10,11 +10,12 @@ PhishGuard analyzes **email, screenshots, PDFs and links** on your computer. Rea
 
 ## Getting started
 
-On Windows with Docker Desktop installed, extract the ZIP and open **PhishGuard.cmd**. On Linux or macOS run the Compose command below.
-
 [Step-by-step guide](docs/start.md) · [Animated walkthrough](docs/assets/demo.gif) · [Test results](docs/validation.md)
 
-You need Docker with Compose, Linux containers and port 8080 available. Extract the [latest release ZIP](https://github.com/kangu8/PhishGuard/releases/latest) and open a terminal in the folder containing `compose.yaml`.
+Download and extract [PhishGuard-0.5.0.zip](https://github.com/kangu8/PhishGuard/releases/download/v0.5.0/PhishGuard-0.5.0.zip). You need Docker with Compose, Linux containers and port 8080 available.
+
+- **Windows** · With Docker Desktop installed, open `PhishGuard.cmd`. The browser opens when the application is ready.
+- **Linux, macOS or Windows terminal** · Run the command below in the folder containing `compose.yaml`.
 
 ```sh
 docker compose up -d --build --wait
@@ -24,17 +25,17 @@ The first build downloads dependencies and compiles the QR reader. Once it finis
 
 If you only have a link, select **Check URL**. The worker inspects the address without visiting it. PDF coverage is partial and includes links and QR codes in supported images. **History** shows statistics for 7 or 30 days.
 
+When upgrading from 0.4.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
+
+## Reading a result
+
 To inspect a screenshot of a text message, select **Choose files**. The worker checks QR codes and extracts Spanish and English text with local OCR. Recognition may be incomplete. Reports exclude the image and transcript.
 
 [Screenshot analysis](docs/assets/image-result.png) · [Mobile selection](docs/assets/selection-mobile.png)
 
 Use **Show in email** to locate evidence in the protected view. Search history by domain, IP or SHA-256 hash, group messages by shared destination, identify duplicates and export or delete a selection. Your private assessment does not change the score.
 
-When upgrading from 0.4.0, back up your volume and keep the same Compose project name. Saved scans retain their scores. Upload the original file again to apply the new rules.
-
-## Reading a result
-
-This [sample message](docs/assets/wrapped-1440.png) warns about an account suspension and asks the recipient to verify the account. Select the magnifying glass next to the button to inspect two domains. The first belongs to the service that rewrote the link. PhishGuard extracts the second from the URL without visiting the page.
+The [Account suspended example](docs/assets/wrapped-1440.png) warns about an account suspension and asks the recipient to verify the account. Select the magnifying glass next to the button to inspect two domains. The first belongs to the service that rewrote the link. PhishGuard extracts the second from the URL without visiting the page.
 
 A sign-in request on a different domain adds **30 points**. The suspension warning adds **25**. The total of **55 out of 100** means high risk. External sign-in services can also be legitimate. Check the warning in the app you normally use.
 
